@@ -1,0 +1,19 @@
+syntax = "proto3";
+package reservas.v1;
+
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+service Reservas {
+  rpc CriarReserva(CriarReservaRequest) returns (Reserva);
+  rpc CancelarReserva(CancelarReservaRequest)
+      returns (google.protobuf.Empty);
+}
+
+message CriarReservaRequest {
+  int64 sala_id = 1;
+  string titulo = 2;
+  google.protobuf.Timestamp inicio = 3;   // instante, sem offset
+  google.protobuf.Timestamp fim = 4;
+  int32 numero_participantes = 5;
+}

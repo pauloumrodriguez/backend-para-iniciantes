@@ -1,0 +1,44 @@
+# Produção: segredos em arquivo, reinício, logs em JSON e borda revisada.
+# Uso, sempre com a borda do Cap. 13 (sem a compose.override.yaml):
+#   docker compose -f compose.yaml -f compose.proxy.yaml \
+#                  -f compose.prod.yaml up -d
+services:
+  banco:
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/DB_SENHA
+    secrets:
+      - source: db_senha
+        target: DB_SENHA
+    restart: unless-stopped
+
+  api:
+    environment:
+      # Só a sub-rede da borda pode contar o que o cliente pediu.
+      SERVER_TOMCAT_REMOTEIP_INTERNAL_PROXIES: 172\.30\.0\.\d{1,3}
+      LOGGING_STRUCTURED_FORMAT_CONSOLE: ecs
+      SPRINGDOC_API_DOCS_ENABLED: "false"
+      SPRINGDOC_SWAGGER_UI_ENABLED: "false"
+    secrets:          # lidos pelo configtree: (application.yml)
+      - source: db_senha
+        target: DB_SENHA
+      - source: jwt_segredo
+        target: RESERVAS_JWT_SEGREDO
+    restart: unless-stopped
+
+  proxy:
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  borda:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+
+secrets:
+  db_senha:
+    file: ./segredos/db_senha
+  jwt_segredo:
+    file: ./segredos/jwt_segredo

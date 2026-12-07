@@ -1,0 +1,15 @@
+type Query {
+  salasDisponiveis(inicio: DateTime!, fim: DateTime!): [Sala!]!
+  minhasReservas(pagina: Int = 0, tamanho: Int = 20): [Reserva!]!
+}
+
+type Mutation {
+  criarReserva(entrada: CriarReservaInput!): Reserva!
+}
+
+type Sala {
+  id: ID!
+  nome: String!
+  capacidade: Int!
+  agenda(data: Date!): [PeriodoOcupado!]!
+}

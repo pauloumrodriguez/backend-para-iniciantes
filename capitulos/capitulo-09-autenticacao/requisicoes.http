@@ -1,0 +1,159 @@
+# Requisições do Capítulo 9, na ordem das Seções 9.3 a 9.6 do livro.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: banco novo, com o administrador criado pela V4
+# (Seção 9.2). Troque o valor de @senhaAdmin pela senha cujo hash foi
+# passado em ADMIN_SENHA_HASH. As contas de Marina (id 2) e de Carlos
+# (id 3) são criadas aqui, nesta ordem.
+
+@api = http://localhost:8080/api/v1
+@senhaAdmin = troque-pela-senha-do-administrador
+
+### Marina cria a conta (201, sem Location; RN01, RN02)
+POST {{api}}/auth/registrar
+Content-Type: application/json
+
+{"nome": "Marina Souza", "email": "marina@empresa.example",
+ "senha": "lanterna-azul-do-cais"}
+
+### O mesmo e-mail, em maiúsculas (409 email-ja-cadastrado; RN01)
+POST {{api}}/auth/registrar
+Content-Type: application/json
+
+{"nome": "Marina Souza", "email": "MARINA@EMPRESA.EXAMPLE",
+ "senha": "lanterna-azul-do-cais"}
+
+### Cadastro inválido (400 requisicao-invalida, com a lista "erros")
+POST {{api}}/auth/registrar
+Content-Type: application/json
+
+{"nome": "", "email": "nao-e-email", "senha": "curta"}
+
+### Cadastro com um token ruim no cabeçalho (201: a rota é pública)
+POST {{api}}/auth/registrar
+Authorization: Bearer isto-nao-e-um-token
+Content-Type: application/json
+
+{"nome": "Carlos Mendes", "email": "carlos@empresa.example",
+ "senha": "farol-verde-da-barra"}
+
+### Marina faz login e guarda o token
+# @name loginMarina
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "lanterna-azul-do-cais"}
+
+### Senha errada (401 credenciais-invalidas)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "senha-que-nao-e-a-dela"}
+
+### E-mail desconhecido (401 credenciais-invalidas: a mesma resposta)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "ninguem@empresa.example", "senha": "senha-que-nao-e-a-dela"}
+
+### Carlos faz login e guarda o token
+# @name loginCarlos
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "carlos@empresa.example", "senha": "farol-verde-da-barra"}
+
+### O administrador faz login e guarda o token
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@empresa.example", "senha": "{{senhaAdmin}}"}
+
+### Quem sou eu? Sem token (401 nao-autenticado, WWW-Authenticate: Bearer)
+GET {{api}}/auth/me
+
+### Quem sou eu? Com um token ruim (401 nao-autenticado)
+GET {{api}}/auth/me
+Authorization: Bearer isto-nao-e-um-token
+
+### Quem sou eu?
+# 200, com id 2, nome, e-mail e papel ROLE_USER; nunca a senha
+GET {{api}}/auth/me
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Anônimo em uma rota que não existe (401, e não 404)
+GET {{api}}/rota-que-nao-existe
+
+### Método que a rota não aceita (405, com Allow: GET)
+DELETE {{api}}/auth/me
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Marina tenta alterar o status de Carlos (403 acesso-negado)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Marina, com corpo inválido (403: a regra de URL vem antes do corpo)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{}
+
+### O administrador desativa a si mesmo (422 autodesativacao; RN15)
+PATCH {{api}}/usuarios/1/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### O administrador, usuário inexistente (404 recurso-nao-encontrado)
+PATCH {{api}}/usuarios/999/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### O administrador, sem o campo "ativo" (400: ativo é obrigatório)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{}
+
+### O administrador desativa Carlos (id 3)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Carlos, com o token antigo (401 usuario-desativado; RN12)
+GET {{api}}/auth/me
+Authorization: Bearer {{loginCarlos.response.body.token}}
+
+### Carlos desativado tenta o login com a senha certa (401 usuario-desativado)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "carlos@empresa.example", "senha": "farol-verde-da-barra"}
+
+### Carlos desativado, com a senha errada (401 credenciais-invalidas)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "carlos@empresa.example", "senha": "senha-que-nao-e-a-dele"}
+
+### O administrador reativa Carlos (204)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": true}
+
+### Carlos, com o mesmo token (200: o token não tinha sido revogado)
+GET {{api}}/auth/me
+Authorization: Bearer {{loginCarlos.response.body.token}}

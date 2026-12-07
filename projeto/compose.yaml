@@ -1,0 +1,63 @@
+name: reservas
+
+# Só o que vale em todo ambiente. Segredos e portas ficam nas
+# sobreposições: compose.override.yaml (desenvolvimento, lida
+# automaticamente) e compose.prod.yaml (produção).
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reservas
+      POSTGRES_USER: reservas
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+    networks:
+      - interna
+    healthcheck:
+      # -h localhost: pergunta pela porta TCP, a mesma que a API usa.
+      test: ["CMD", "pg_isready", "-h", "localhost",
+             "-U", "reservas", "-d", "reservas"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  api:
+    build: .
+    image: reservas:1.0
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://banco:5432/reservas
+      DB_USUARIO: reservas
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_SENHA_HASH: ${ADMIN_SENHA_HASH:-}
+      JAVA_TOOL_OPTIONS: >-
+        -XX:MaxRAMPercentage=45.0 -XX:+ExitOnOutOfMemoryError
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    stop_grace_period: 35s
+    healthcheck:
+      # Pronta para receber tráfego? (porta de gestão, Seção 14.3)
+      test: ["CMD", "wget", "-q", "-O", "/dev/null",
+             "http://localhost:8081/actuator/health/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    networks:
+      - borda
+      - interna
+
+volumes:
+  dados-banco:
+
+networks:
+  borda:
+  interna:
+    internal: true

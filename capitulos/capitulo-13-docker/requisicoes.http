@@ -1,0 +1,42 @@
+# Requisições e respostas HTTP do Capítulo 13, na ordem em que aparecem no livro.
+# Os blocos que começam com HTTP/1.1 são respostas: estão aqui para comparação.
+
+@base = http://localhost:8080/api/v1
+# @base = https://localhost:8443/api/v1
+@tokenAdmin = cole-aqui-o-token-do-login-do-admin
+@tokenMarina = cole-aqui-o-token-do-login-da-marina
+
+### Login do administrador (copie o token para @tokenAdmin)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@empresa.example", "senha": "<senha do admin>"}
+
+### Sala nova: 201 e Location absoluto
+POST {{base}}/salas
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{"nome": "Cedro", "capacidade": 10, "localizacao": "2º andar"}
+
+### Conta da Marina: 201, sem Location
+POST {{base}}/auth/registrar
+Content-Type: application/json
+
+{"nome": "Marina", "email": "marina@empresa.example",
+ "senha": "marina-senha-forte-1"}
+
+### Login da Marina (copie o token para @tokenMarina)
+POST {{base}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "marina-senha-forte-1"}
+
+### Reserva: 201 e Location absoluto
+POST {{base}}/reservas
+Authorization: Bearer {{tokenMarina}}
+Content-Type: application/json
+
+{"salaId": 1, "titulo": "Planejamento",
+ "inicio": "2026-12-07T10:00:00-03:00",
+ "fim": "2026-12-07T11:00:00-03:00", "numeroParticipantes": 6}

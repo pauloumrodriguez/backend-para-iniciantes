@@ -1,0 +1,31 @@
+# Requisições e respostas HTTP do Capítulo 8, na ordem em que aparecem no livro.
+# Os blocos que começam com HTTP/1.1 são respostas: estão aqui para comparação.
+
+GET /api/v1/reserva/42 HTTP/1.1
+
+HTTP/1.1 404
+Content-Type: application/problem+json
+
+{
+  "type": "about:blank",
+  "title": "Not Found",
+  "status": 404,
+  "detail": "Nenhuma rota corresponde ao caminho informado.",
+  "instance": "/api/v1/reserva/42"
+}
+
+###
+
+DELETE /v3/api-docs HTTP/1.1
+
+HTTP/1.1 405
+Allow: GET
+Content-Type: application/problem+json
+
+{
+  "type": "about:blank",
+  "title": "Method Not Allowed",
+  "status": 405,
+  "detail": "O método DELETE não é suportado nesta rota.",
+  "instance": "/v3/api-docs"
+}

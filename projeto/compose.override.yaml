@@ -1,0 +1,13 @@
+# Desenvolvimento: lida automaticamente pelo "docker compose up",
+# e ignorada quando os arquivos são escolhidos com -f.
+services:
+  banco:
+    environment:
+      POSTGRES_PASSWORD: ${DB_SENHA:?defina no .env}
+
+  api:
+    environment:
+      DB_SENHA: ${DB_SENHA:?defina no .env}
+      RESERVAS_JWT_SEGREDO: ${RESERVAS_JWT_SEGREDO:?defina no .env}
+    ports:
+      - "127.0.0.1:8080:8080"
