@@ -4,117 +4,98 @@ Parte do **Apêndice B — Gabarito dos Exercícios de Revisão e Próximos Pass
 
 ### Pergunta 1 — A resposta que se perdeu
 
-**a) A segunda chamada recebe `409 Conflict`.**
+**a) A segunda chamada recebe `409 Conflict`, com `"regra": "RN09"`.**
 
-A primeira chamada foi processada: a reserva 57 passou para `status = CANCELADA`, e o servidor registrou o motivo, o instante e o autor do cancelamento (RN10). Quando a repetição chega, o servidor encontra uma reserva já cancelada, e a RN09 determina que uma reserva cancelada não pode ser cancelada novamente. Pela convenção da Seção 1.5, trata-se de um conflito com o estado atual do recurso: o pedido seria válido em outro momento, mas colide com algo que já aconteceu. A resposta vem no formato `ProblemDetail`, com `"status": 409` e `"regra": "RN09"`.
+A primeira chamada foi processada: a reserva 57 está `CANCELADA`, com o motivo, o instante e o autor registrados (RN10). A repetição encontra uma reserva que já foi cancelada, e uma reserva cancelada não pode ser cancelada de novo. Pela fronteira da Seção 1.5, o pedido era razoável e colide com algo que já aconteceu: é um conflito com o estado atual, e não uma regra violada pelo pedido em si.
 
-Um detalhe de precedência: o `status` da reserva é verificado antes do tempo. Mesmo que a reserva 57 já estivesse encerrada no momento da repetição, a resposta continuaria sendo `409`, e não `422`.
+**b) Não viola.**
 
-**b) Não há violação de idempotência.**
+A idempotência fala do **estado em que o servidor fica**, e não das respostas. Depois da primeira chamada, a reserva 57 está cancelada, com o motivo, o instante e o autor da primeira chamada. Depois da segunda, o estado é exatamente o mesmo: a repetição foi recusada antes de gravar qualquer coisa, e nem o motivo foi sobrescrito, mesmo que o segundo corpo trouxesse outro. Respostas diferentes (`204` e depois `409`) não importam, como no `DELETE`, que responde `204` e depois `404` e é idempotente.
 
-Pela definição adotada no capítulo, uma operação é idempotente quando o **efeito no estado do servidor** é o mesmo, seja ela executada uma ou várias vezes. Respostas diferentes não importam. Compare os dois momentos:
+Para o aplicativo de Rafael, um `409` com `RN09` recebido **depois de uma repetição** quase sempre confirma que a primeira tentativa funcionou. Antes de mostrar um erro, o aplicativo consulta `GET /api/v1/reservas/57`: se a reserva está cancelada com o motivo que o próprio Rafael informou, deu certo. Se o motivo é outro, alguém cancelou antes, e é isso que o aplicativo deve dizer.
 
-- depois da primeira chamada: reserva 57 `CANCELADA`, com o motivo, o instante e o autor da primeira chamada;
-- depois da segunda: exatamente o mesmo estado. A repetição foi recusada antes de gravar qualquer coisa, e nem o motivo foi sobrescrito (o que aconteceria mesmo se o segundo corpo trouxesse um motivo diferente).
+**c) A repetição não cria uma duplicata, mas produz um erro enganoso.**
 
-É o mesmo comportamento do `DELETE`, que a especificação classifica como idempotente embora responda `204` na primeira chamada e `404` nas seguintes.
+Se a primeira tentativa criou a reserva (digamos, a 58), a repetição pede **outra** reserva, para a mesma sala e o mesmo intervalo. A RN07 proíbe duas reservas confirmadas que se sobrepõem na mesma sala, e a repetição recebe `409` com `"regra": "RN07"`: um conflito com a reserva do próprio Rafael. O sistema continua íntegro, mas o aplicativo mostra "horário ocupado" a quem acabou de conseguir o horário. O efeito colateral provável é Rafael reservar outra sala, e a 58 bloquear uma sala que ninguém vai usar.
 
-A consequência prática para o aplicativo de Rafael é que um `409` com `regra: "RN09"`, recebido **após uma repetição**, provavelmente não é uma falha: é a confirmação de que a primeira tentativa funcionou. Antes de mostrar uma mensagem de erro, o aplicativo deve consultar `GET /api/v1/reservas/57`. Se a resposta trouxer `"status": "CANCELADA"` com o motivo que o próprio Rafael informou, o cancelamento foi bem-sucedido. Se o motivo for outro, alguém (um administrador, por exemplo) cancelou a reserva antes, e é isso que o aplicativo deve informar.
+A proteção é **acidental**: vem de uma regra de negócio, e não do verbo. Um `POST` sem uma regra equivalente criaria uma duplicata a cada repetição.
 
-**c) Repetir o `POST` não cria uma duplicata, mas produz um erro enganoso.**
+**d) Diante de um resultado incerto, consultar antes de repetir.**
 
-Se a primeira tentativa já tinha criado a reserva (digamos, a reserva 58), a repetição pede a criação de **outra** reserva, para a mesma sala e o mesmo intervalo. A RN07 proíbe duas reservas `CONFIRMADA` sobrepostas na mesma sala, e a repetição recebe `409 Conflict` com `regra: "RN07"`, em conflito com a reserva do próprio Rafael. O sistema permanece íntegro, mas o aplicativo mostra "horário ocupado" a quem acabou de conseguir o horário. O efeito colateral mais provável é Rafael procurar outra sala e reservá-la também, deixando a reserva 58 bloqueando uma sala que ninguém vai usar.
+1. **Não repetir um `POST` às cegas.** Repetições automáticas são seguras para verbos idempotentes (`GET`, `PUT` e, no nosso sistema, os `PATCH`, que declaram um estado desejado), e não para o `POST`.
+2. **Consultar o estado.** Chamar `GET /api/v1/reservas/minhas` e procurar uma reserva com a mesma sala, o mesmo início e o mesmo fim. A comparação é entre **instantes**, e não entre textos, porque a API devolve as datas no *offset* institucional, possivelmente com um texto diferente do enviado (regra 3 da Seção 1.6).
+3. **Decidir pelo que encontrou.** Se a reserva existe, a operação teve sucesso, e o aplicativo usa o `id` dela. Se não existe, reenviar é seguro.
+4. **Ler um `409` com `RN07` depois de uma repetição como um possível conflito consigo mesmo**, e conferir a lista antes de dizer ao usuário que o horário está ocupado.
 
-Note que a proteção é **acidental**: vem de uma regra de negócio, e não do verbo. Na nossa API, os outros `POST` também têm proteções naturais (`POST /api/v1/salas` esbarra na unicidade do nome; `POST /api/v1/auth/registrar`, na RN01), mas um `POST` sem uma regra equivalente criaria uma duplicata a cada repetição.
-
-Um comportamento mais adequado para o cliente:
-
-1. **Não repetir um `POST` às cegas.** Repetições automáticas são seguras para verbos idempotentes (`GET`, `PUT` e, no nosso sistema, os `PATCH`), mas não para o `POST`.
-2. **Diante de um resultado incerto, consultar o estado.** Chamar `GET /api/v1/reservas/minhas` (ordenada por `inicio`, do mais recente para o mais antigo) e procurar uma reserva com o mesmo `salaId`, `inicio` e `fim`. A comparação deve ser feita entre **instantes**, e não entre strings, porque a API devolve as datas no _offset_ institucional, possivelmente com um texto diferente do enviado (regra 3 da Seção 1.6).
-3. **Decidir com base no que encontrou.** Se a reserva existe, a operação teve sucesso: o aplicativo exibe a reserva encontrada e usa seu `id`. Se não existe, reenviar o `POST` é seguro.
-4. **Interpretar um `409` com `regra: "RN07"` após uma repetição** como um possível conflito consigo mesmo, e verificar a lista de reservas antes de dizer ao usuário que o horário está ocupado.
+A solução do lado do servidor é a chave de idempotência da Caixa-Preta Consciente da Seção 1.3, listada nos próximos passos.
 
 ### Pergunta 2 — Classificando respostas
 
-| Situação                                                   | Resposta                   | Justificativa                                                                                                                                                                                                                                                                                                                                            |
-| :--------------------------------------------------------- | :------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a) `"numeroParticipantes": 0`                              | `400 Bad Request`          | A mensagem falha na primeira pergunta da Seção 1.5: um número de participantes menor que 1 é inválido em qualquer circunstância, e isso pode ser verificado olhando apenas a mensagem, sem consultar a sala.                                                                                                                                             |
-| b) Sábado, `2026-12-12`, das `10:00` às `11:00` (`-03:00`) | `422 Unprocessable Entity` | A mensagem é impecável: datas com _offset_, no futuro (RN03) e com uma hora de duração (RN04). Mas `2026-12-12` é um sábado (o dia 7 é uma segunda-feira), e a janela de funcionamento admite apenas dias úteis: regra de negócio violada, `regra: "RN05"`.                                                                                              |
-| c) Cancelar uma reserva já cancelada                       | `409 Conflict`             | O pedido colide com algo que já aconteceu: o cancelamento anterior (RN09). É exatamente o cenário da Pergunta 1.                                                                                                                                                                                                                                         |
-| d) `GET /api/v1/reservas/42` com token expirado            | `401 Unauthorized`         | A identidade não está comprovada. A resposta traz `WWW-Authenticate: Bearer`, e o cliente precisa autenticar-se de novo (`POST /api/v1/auth/login`) e repetir a requisição. O servidor nem chega a verificar se a reserva 42 existe ou a quem pertence: responder `404` ou `403` a quem ainda não provou quem é revelaria informações a um desconhecido. |
-| e) Reagendar uma reserva em andamento                      | `422 Unprocessable Entity` | Pela RN09, uma reserva em andamento (`inicio <= agora < fim`) não pode ser reagendada, embora possa ser cancelada antecipadamente. É uma regra sobre a fase da reserva, e não um conflito com outra operação. Se a reserva estivesse também cancelada, a resposta seria `409`, porque o `status` é verificado antes do tempo.                            |
-| f) `ROLE_USER` em `PATCH /api/v1/salas/3/status`           | `403 Forbidden`            | O usuário está autenticado (o servidor sabe quem ele é), mas a rota exige `ROLE_ADMIN`. Se o token estivesse ausente ou inválido, a resposta seria `401`, porque a autenticação é avaliada antes da autorização.                                                                                                                                         |
+| Situação | Resposta | Justificativa |
+| :--- | :--- | :--- |
+| a) `"numeroParticipantes": 0` | `400 Bad Request` | A mensagem falha na primeira pergunta da Seção 1.5. Zero participantes é inválido em qualquer sala, e basta olhar a mensagem para saber. A resposta é `requisicao-invalida`, sem o campo `regra`. |
+| b) Sábado, das 10h às 11h | `422 Unprocessable Entity` | A mensagem pode ser lida: datas com *offset*, no futuro, uma hora de duração. Mas sábado está fora do horário de funcionamento, que só admite dias úteis: uma regra de negócio violada, `"regra": "RN05"`. |
+| c) Cancelar uma reserva já cancelada | `409 Conflict` | O pedido colide com o cancelamento anterior, que já aconteceu (RN09). É o cenário da Pergunta 1. |
+| d) `GET /api/v1/reservas/42` com *token* expirado | `401 Unauthorized` | A identidade não está comprovada. A resposta traz `WWW-Authenticate: Bearer`, e o cliente se autentica de novo. O servidor nem procura a reserva 42: dizer `404` ou `403` a quem ainda não provou quem é revelaria algo a um desconhecido. |
+| d) A mesma requisição, de outro usuário comum, com *token* válido | `403 Forbidden` | Agora o servidor sabe quem pede, e por isso recusa: a reserva 42 é de Marina, e só o dono ou um administrador a consulta, `"regra": "RN08"`. Um administrador receberia `200`. |
 
-**Em qual caso uma regra de negócio é aplicada, mas a resposta não é `422`?**
-
-O caso central é o **(a)**. A exigência de pelo menos um participante faz parte da RN13 (lotação da sala), e ainda assim a resposta é `400`. A RN13 tem duas metades de natureza diferente:
-
-- o **limite inferior** (`numeroParticipantes >= 1`) pode ser verificado só com a mensagem, porque zero participantes não faz sentido em nenhum estado do sistema. É uma validação de **forma**, que o servidor faz antes de qualquer consulta: `400`;
-- o **limite superior** (`numeroParticipantes <= capacidade da sala`) depende de um dado que a mensagem não carrega, a capacidade da sala, lida do banco. É uma validação de **regra de negócio**: `422`.
-
-A lição é que a fronteira entre `400` e `422` não é "existe uma regra de negócio envolvida?", e sim "**a violação pode ser detectada olhando apenas a mensagem?**". Uma mesma regra pode ter partes dos dois lados da fronteira.
-
-O caso **(c)** acrescenta uma segunda lição. A RN09 produz `409` quando a reserva já foi cancelada e `422` quando ela está em andamento ou encerrada (caso **e**). O código de status classifica a **natureza do obstáculo** (um conflito com o que já aconteceu ou uma regra sobre o pedido), e não o número da regra. É por isso que o `ProblemDetail` carrega o campo `regra`: o status diz como reagir; a `regra` diz exatamente o que aconteceu.
+Dois detalhes. Em (a), o número de participantes pertence à RN13, e a resposta ainda assim é `400`: a metade "pelo menos 1" se confere só com a mensagem, e a metade "no máximo a capacidade" exige ler a sala, e por isso dá `422`. A fronteira entre `400` e `422` não é "há uma regra de negócio envolvida?", e sim **"a violação aparece olhando só a mensagem?"**. Em (d), a ordem importa: a autenticação é conferida antes da autorização, e um `403` só existe para quem já passou pelo `401`. A troca do `403` pelo `404`, para não confirmar que a reserva existe, é discutida no Capítulo 10.
 
 ### Pergunta 3 — A memória que parecia inofensiva
 
-**a) A requisição chega a uma instância que não conhece o token.**
+**a) A instância seguinte não conhece o *token*.**
 
-O mapa vive apenas na memória da instância que processou o _login_. Se a requisição seguinte cair em outra instância, há duas possibilidades, e ambas são ruins:
+O mapa vive na memória da instância que processou o *login*. Se a requisição seguinte cai em outra, há dois desfechos, e os dois são ruins:
 
-- **a instância recusa a requisição com `401`.** Com três instâncias e uma distribuição uniforme, cerca de duas em cada três requisições falham, e o usuário parece ser "deslogado" ao acaso;
-- **a instância recorre à verificação normal** (assinatura do token mais consulta ao banco). Nesse caso, o mapa não economiza nada nas outras instâncias, e o único efeito da proposta é a inconsistência descrita no item (b).
+- **a instância recusa com `401`.** Com três instâncias e distribuição uniforme, cerca de duas em cada três requisições falham, e o usuário parece "deslogado" ao acaso;
+- **a instância recorre à verificação normal** (assinatura e consulta ao banco). O mapa não economiza nada nas outras duas, e o único efeito da proposta é o problema do item b.
 
-Para que o mapa "funcione", seria preciso afinidade de sessão (com carga mal distribuída, e todos os usuários de uma instância perdendo o acesso a cada reinício ou implantação) ou um armazenamento compartilhado (um componente do qual toda requisição passaria a depender). Em outras palavras, a proposta reintroduz, disfarçado de otimização, exatamente o **estado de sessão** que o modelo _stateless_ foi escolhido para evitar.
+Para o mapa "funcionar", seria preciso prender cada cliente a uma instância, ou mover o mapa para um armazenamento compartilhado. São exatamente os remédios da sessão na memória, com os custos da Seção 1.4: a proposta reintroduz, como otimização, o estado de sessão que o servidor *stateless* foi escolhido para evitar.
 
-**b) A RN12 fica comprometida, mesmo com uma única instância.**
+**b) A desativação imediata de uma conta (RN12).**
 
-A RN12 exige que um usuário desativado perca o acesso **imediatamente**, na requisição seguinte. Com o mapa, a instância responde "quem é este token" a partir da memória, sem consultar o banco. Cenário concreto: no último dia de um contrato, às 10h, um administrador desativa a conta de um colaborador (`PATCH /api/v1/usuarios/{id}/status`). O colaborador, com um token ainda válido e já presente no mapa, continua criando, reagendando e cancelando reservas até o token expirar ou a instância reiniciar. O mesmo vale para o papel: as autoridades viriam da memória, e não do banco.
+Um usuário desativado precisa perder o acesso na requisição seguinte, e não quando o *token* expirar. Com o mapa, a instância responde "quem é este *token*" pela memória, sem consultar o banco. Cenário: no último dia de um contrato, às 10h, um administrador desativa a conta de um colaborador. O colaborador, com o *token* ainda válido e já no mapa, continua criando e cancelando reservas até o *token* expirar ou a instância reiniciar. O mesmo vale para o papel: as permissões viriam da memória, e não do banco.
 
-Corrigir isso exigiria invalidar a entrada do mapa no momento da desativação, em **todas** as instâncias, o que significa coordenar as instâncias entre si: um problema bem mais difícil do que aquele que a proposta tenta resolver. E o ganho seria pequeno, porque a consulta evitada é uma leitura por chave indexada, barata (Análise de _Trade-offs_ da Seção 1.4). Um _cache_ com tempo de vida curto reduziria a janela de exposição, mas não a eliminaria, e "imediatamente" é o que a RN12 exige.
+O ganho seria pequeno, porque a consulta evitada é uma leitura por chave, barata (Análise de *Trade-offs* da Seção 1.4).
 
 **c) Estado de sessão e estado dos recursos.**
 
-- **Estado de sessão** é a memória da conversa com um cliente específico. Exemplos: "o usuário 2 fez _login_ às 9h na instância A", o próprio mapa "token → usuário" da proposta, ou "o cliente está vendo a página 2 da lista de reservas". Um servidor _stateless_ não guarda nada disso entre requisições: na nossa API, a identidade viaja no cabeçalho `Authorization` e a página viaja na _query string_ (`?page=1&size=20`).
-- **Estado dos recursos** é o estado do domínio. Exemplos: a reserva 42 está `CONFIRMADA` para a sala 3, na segunda-feira, das 10h às 11h; a sala 3 está ativa; o usuário 2 está ativo, com papel `ROLE_USER`. Esse estado vive no PostgreSQL e é compartilhado por todas as instâncias.
+- **Estado de sessão** é a memória da conversa com um cliente: "Marina fez *login* às 9h na instância A", o próprio mapa da proposta, "o cliente está na página 2 da lista". Um servidor *stateless* não guarda nada disso entre requisições: a identidade viaja no cabeçalho `Authorization`, e a página viaja na *query string*.
+- **Estado dos recursos** é o estado do domínio: a reserva 42 está confirmada para a sala 3, na segunda-feira, das 10h às 11h; a conta de Marina está ativa, com papel de usuária comum. Vive no banco, compartilhado por todas as instâncias.
 
-Um teste prático para distinguir os dois: **se a instância que atendeu a última requisição desaparecer agora, algo se perde?** Se sim, havia estado de sessão guardado no servidor.
+Um teste prático: **se a instância que atendeu a última requisição desaparecer agora, algo se perde?** Se sim, havia estado de sessão no servidor.
+
+**d) Depende do que acontece quando a entrada falta, e o problema do item b continua.**
+
+Pelo teste do item c: se a instância que não encontra o *token* responde `401`, o mapa é a **única** cópia daquela informação, e perdê-lo desconecta o usuário. É estado de sessão. Se a instância recorre à verificação normal, o mapa é uma **cópia** de algo que vive no banco, que pode ser jogada fora e refeita. É um *cache*.
+
+Como *cache*, o problema muda de natureza: não é mais *onde* o estado vive, e sim *quão velha* pode estar a cópia. Com uma instância só, há conserto: a operação que desativa a conta apaga a entrada do mapa no mesmo processo, e a RN12 volta a valer, desde que **todo** caminho que muda a conta faça o mesmo (um esquecido, e a falha volta em silêncio). Com três instâncias, a desativação acontece em uma e precisa apagar a entrada nas outras duas, o que exige coordenação entre instâncias. Um tempo de vida curto diminui a janela, mas não a fecha, e "imediatamente" é o que a regra pede. Para economizar uma leitura por chave, o preço não compensa.
 
 ### Pergunta 4 — Um parceiro em Paris
 
-**a) O `+` da _query string_ foi lido como espaço.**
+**a) `400 Bad Request`, do tipo `requisicao-invalida`, sem o campo `regra`.**
 
-Em _query strings_, o caractere `+` é tradicionalmente interpretado como um espaço codificado. O servidor recebeu `inicio=2026-12-07T14:00:00 01:00`, que não é uma data ISO-8601 válida, e respondeu `400` (um `ProblemDetail` sem o campo `regra`, porque o problema é de forma, e não de negócio). A correção é codificar o sinal como `%2B`:
+Sem *offset*, `2026-12-07T14:00:00` é uma leitura de relógio sem lugar: pode ser 14h em Paris, em São Paulo ou no UTC, três instantes diferentes. A API não adivinha (Seção 1.6), e o corpo nem chega às regras de negócio: o problema é de forma. O detalhe da resposta diz o que fazer: o campo `inicio` deve ser um instante ISO-8601 com *offset*, como `2026-12-07T10:00:00-03:00`.
 
-```http
-GET /api/v1/salas/disponiveis
-    ?inicio=2026-12-07T14:00:00%2B01:00
-    &fim=2026-12-07T15:00:00%2B01:00
-```
+**b) Segunda-feira, das 10h às 11h, em São Paulo.**
 
-Na prática, o melhor caminho é deixar que a biblioteca HTTP do cliente monte e codifique os parâmetros, em vez de concatenar strings à mão. Também seria válido enviar os mesmos instantes com outro _offset_, como `2026-12-07T13:00:00Z` ou `2026-12-07T10:00:00-03:00`. No corpo JSON, esse problema não existe.
+`14:00+01:00` é `13:00Z`, que é `10:00-03:00`; o fim, `15:00+01:00`, corresponde às 11h de São Paulo. O horário de funcionamento é conferido no relógio de São Paulo porque descreve **quando as salas podem ser usadas**, e as salas ficam em São Paulo: importa o horário do lugar, e não o de quem pede. Conferir no relógio do cliente produziria os dois erros possíveis:
 
-**b) O intervalo corresponde a segunda-feira, das 10h às 11h, em São Paulo.**
+- uma reserva das 21h às 22h em Paris (17h às 18h em São Paulo, prédio aberto) seria **recusada** sem motivo;
+- uma das 9h às 10h em Paris (5h às 6h em São Paulo, prédio fechado) seria **aceita**.
 
-`14:00+01:00` equivale a `13:00Z`, que equivale a `10:00-03:00`; da mesma forma, `15:00+01:00` corresponde a 11h em São Paulo. A janela de funcionamento é verificada no relógio de São Paulo porque descreve **quando as salas podem ser usadas**, e as salas ficam em São Paulo: o horário que importa é o do lugar, e não o de quem pede. Avaliar a RN05 no relógio do cliente produziria os dois erros possíveis:
+**c) A suposição troca um erro barulhento por um silencioso.**
 
-- uma reserva das 21h às 22h em Paris (17h às 18h em São Paulo, com o prédio aberto) seria **recusada** sem motivo;
-- uma reserva das 9h às 10h em Paris (5h às 6h em São Paulo, com o prédio fechado) seria **aceita** indevidamente.
+Um desenvolvedor de Paris envia `"inicio": "2026-12-07T14:00:00"` pensando em 14h de Paris (10h em São Paulo). A API lê 14h em São Paulo, 18h em Paris. O pedido passa por todas as regras (dia útil, dentro do horário, no futuro, uma hora) e a reserva é criada **sem erro, no horário errado**. Na segunda-feira, a equipe se conecta às 14h de Paris e encontra a sala ocupada por outra reunião, enquanto o horário reservado, quatro horas depois, bloqueia a sala para quem precisava dela. O defeito aparece no dia, e ninguém sabe de onde veio. Com o *offset* obrigatório, o mesmo engano teria dado `400` no primeiro teste.
 
-**c) "Assumir o horário de Brasília" troca um erro barulhento por um erro silencioso.**
+Há ainda dois argumentos. O significado do contrato passaria a depender de uma configuração do servidor: se o fuso institucional mudasse, todos os clientes mudariam de significado sem perceber. E "horário de Brasília" é, ele próprio, ambíguo: já designou mais de um *offset*, nos anos de horário de verão.
 
-Imagine que a API aceite datas sem _offset_ e as interprete no fuso institucional. Um desenvolvedor da equipe de Paris, pensando no próprio relógio, envia `"inicio": "2026-12-07T14:00:00"` querendo dizer 14h em Paris (10h em São Paulo). A API lê 14h em São Paulo (18h em Paris). A reserva passa por todas as regras (é segunda-feira, está dentro da janela de funcionamento, está no futuro, dura uma hora) e é criada **sem nenhum erro, no horário errado**. Na segunda-feira, a equipe se conecta à sala às 14h de Paris e pode encontrá-la ocupada por outra reunião, enquanto o horário reservado, quatro horas depois, bloqueia a sala para quem realmente precisava dela. O defeito só aparece no dia, e ninguém sabe de onde veio.
+**d) Porque `data` não é um instante: é um dia do calendário.**
 
-Com o _offset_ obrigatório, o mesmo engano teria produzido um `400` já no primeiro teste de integração, quando corrigi-lo custa minutos. Há ainda dois argumentos estruturais: o significado do contrato passaria a depender de uma configuração do servidor (se a instituição mudar o fuso institucional, por exemplo ao abrir uma unidade em outro estado, todos os clientes mudam de significado sem perceber); e "horário de Brasília" é, ele próprio, uma expressão ambígua, que já designou mais de um _offset_ ao longo dos anos de horário de verão.
-
-**d) O parâmetro `data` não é um instante: é um dia do calendário.**
-
-`?data=2026-12-07` significa "o dia 7 de dezembro no calendário da instituição", isto é, de meia-noite a meia-noite em São Paulo. Uma data civil não aponta para um ponto da linha do tempo, e sim para um período definido pelo fuso institucional, que o servidor já conhece. Exigir um _offset_ não faria sentido, porque "7 de dezembro às `-03:00`" não designa nada. A regra da Seção 1.6 é precisamente esta: **todo instante precisa de _offset_**, e não toda data.
-
-Para a equipe de Paris, isso é exatamente o desejado: a agenda é da sala, e a sala vive no calendário de São Paulo. Os horários das reservas listadas, por outro lado, são instantes, e chegam com o _offset_ institucional (`-03:00`); se quiser exibi-los no horário de Paris, o cliente faz a conversão.
+`?data=2026-12-07` significa "o dia 7 de dezembro no calendário da instituição", de meia-noite a meia-noite em São Paulo. Um dia civil não aponta para um ponto da linha do tempo, e sim para um período, definido pelo fuso institucional, que o servidor já conhece. A regra da Seção 1.6 é **todo instante precisa de *offset***, e não toda data. Os horários das reservas listadas na agenda, por outro lado, são instantes, e chegam com o *offset* institucional; para exibi-los no horário de Paris, o cliente converte.
 
 ### Próximos Passos de Evolução
 
-- **Chaves de idempotência para o `POST`.** O cabeçalho `Idempotency-Key`, em processo de padronização na IETF, torna seguro repetir um `POST /api/v1/reservas`: o servidor guarda cada chave já processada com a resposta original e, diante de uma repetição, devolve essa resposta em vez de executar de novo. Implementá-lo exige decidir onde as chaves ficam armazenadas, por quanto tempo valem e como tratar duas requisições simultâneas com a mesma chave (Caixa-Preta Consciente da Seção 1.3).
-- **Requisições condicionais com `ETag` e `If-Match`.** O servidor pode identificar cada versão de uma representação com um `ETag`, e o cliente pode condicionar um `PUT` a essa versão. Se a reserva mudou desde a última leitura do cliente, a resposta é `412 Precondition Failed`, e o cliente sabe que estava trabalhando com dados desatualizados. É um controle de concorrência no nível do HTTP, complementar ao lock pessimista que o livro adota dentro do servidor (Capítulo 11).
-- **`404` anti-enumeração.** A alternativa ao `403` para reservas de terceiros, discutida nas Caixas de Destaque dos Capítulos 9 e 11.
+- **Chaves de idempotência para o `POST`.** Com o cabeçalho `Idempotency-Key`, em padronização na IETF, repetir `POST /api/v1/reservas` fica seguro: o servidor guarda cada chave processada com a resposta original e, diante de uma repetição, devolve essa resposta em vez de executar de novo. Exige decidir onde as chaves ficam, por quanto tempo valem e o que fazer com duas requisições simultâneas com a mesma chave (Caixa-Preta Consciente da Seção 1.3).
+- **Requisições condicionais com `ETag` e `If-Match`.** O servidor identifica cada versão de uma representação com um `ETag`, e o cliente condiciona um `PUT` a essa versão. Se a reserva mudou desde a última leitura, a resposta é `412 Precondition Failed`. É um controle de concorrência no nível do HTTP, complementar às travas que o Capítulo 8 usa dentro do servidor.
+- **`404` no lugar do `403` para a reserva de outra pessoa**, para não confirmar a um curioso quais identificadores existem. O Capítulo 10 discute a troca.

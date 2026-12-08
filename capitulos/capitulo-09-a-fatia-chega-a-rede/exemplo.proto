@@ -1,0 +1,12 @@
+// Hipotético: a fatia em gRPC
+service Reservas {
+  rpc CriarReserva(CriarReservaRequest) returns (Reserva);
+}
+
+message CriarReservaRequest {
+  int64 sala_id = 1;
+  string titulo = 2;
+  google.protobuf.Timestamp inicio = 3;
+  google.protobuf.Timestamp fim = 4;
+  int32 numero_participantes = 5;
+}

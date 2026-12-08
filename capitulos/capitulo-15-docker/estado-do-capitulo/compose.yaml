@@ -1,0 +1,49 @@
+name: reservas
+
+services:
+  banco:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: reservas
+      POSTGRES_USER: reservas
+      POSTGRES_PASSWORD: ${DB_SENHA:?defina no .env}
+    volumes:
+      - dados-banco:/var/lib/postgresql/data
+    networks:
+      - interna
+    healthcheck:
+      # -h localhost: pergunta pela porta TCP, a mesma que a API usa.
+      test: ["CMD", "pg_isready", "-h", "localhost",
+             "-U", "reservas", "-d", "reservas"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 30s
+      start_interval: 1s
+
+  api:
+    build: .
+    image: reservas:1.0
+    depends_on:
+      banco:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:postgresql://banco:5432/reservas
+      DB_USUARIO: reservas
+      DB_SENHA: ${DB_SENHA:?defina no .env}
+      RESERVAS_JWT_SEGREDO: ${RESERVAS_JWT_SEGREDO:?defina no .env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_SENHA_HASH: ${ADMIN_SENHA_HASH:-}
+    ports:
+      - "127.0.0.1:8080:8080"
+    networks:
+      - borda
+      - interna
+
+volumes:
+  dados-banco:
+
+networks:
+  borda:
+  interna:
+    internal: true

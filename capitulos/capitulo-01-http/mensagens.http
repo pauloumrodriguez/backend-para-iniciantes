@@ -1,0 +1,92 @@
+# Mensagens HTTP do Capítulo 1, na ordem em que aparecem no livro.
+# Os blocos que começam com HTTP/1.1 são respostas: estão aqui para leitura.
+
+### Lista as salas ativas com capacidade para pelo menos 10 pessoas
+GET http://localhost:8080/api/v1/salas?capacidadeMinima=10
+Accept: application/json
+Authorization: Bearer {{token}}
+
+###
+
+POST /api/v1/reservas HTTP/1.1
+Host: localhost:8080
+Content-Type: application/json
+Accept: application/json
+Authorization: Bearer eyJhbGciOi…
+
+{
+  "salaId": 3,
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "2026-12-07T10:00:00-03:00",
+  "fim": "2026-12-07T11:00:00-03:00",
+  "numeroParticipantes": 6
+}
+
+###
+
+HTTP/1.1 201 Created
+Location: http://localhost:8080/api/v1/reservas/42
+Content-Type: application/json
+
+{
+  "id": 42,
+  "salaId": 3,
+  "salaNome": "Sala Cedro",
+  "usuarioId": 2,
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "2026-12-07T10:00:00-03:00",
+  "fim": "2026-12-07T11:00:00-03:00",
+  "numeroParticipantes": 6,
+  "status": "CONFIRMADA",
+  "motivoCancelamento": null,
+  "canceladoEm": null
+}
+
+###
+
+PUT /api/v1/reservas/42 HTTP/1.1
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOi…
+
+{
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "2026-12-07T14:00:00-03:00",
+  "fim": "2026-12-07T15:30:00-03:00",
+  "numeroParticipantes": 10
+}
+
+###
+
+PATCH /api/v1/reservas/42/cancelamento HTTP/1.1
+Content-Type: application/json
+Authorization: Bearer eyJhbGciOi…
+
+{
+  "motivo": "Planejamento adiado para a semana seguinte"
+}
+
+###
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "token": "eyJhbGciOi…",
+  "tipo": "Bearer",
+  "expiraEm": "2026-12-03T11:00:00-03:00"
+}
+
+###
+
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+
+{
+  "type": "https://reservas.example/problemas/conflito-de-horario",
+  "title": "Conflito de horário",
+  "status": 409,
+  "detail": "A sala 3 já possui reserva confirmada que se sobrepõe ao
+             intervalo 2026-12-07T10:00-03:00 a 2026-12-07T11:00-03:00.",
+  "instance": "/api/v1/reservas",
+  "regra": "RN07"
+}

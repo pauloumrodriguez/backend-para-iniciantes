@@ -1,0 +1,24 @@
+# Integração contínua do repositório do livro: os mesmos passos de
+# projeto/.github/workflows/ci.yml (Capítulo 6), executados dentro de projeto/.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: projeto
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: projeto/pom.xml
+      - run: mvn -B verify

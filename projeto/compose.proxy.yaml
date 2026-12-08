@@ -1,7 +1,7 @@
 # Topologia com proxy reverso: só o proxy fica exposto.
 # Uso local: docker compose -f compose.yaml -f compose.override.yaml \
 #                            -f compose.proxy.yaml up -d
-# Em produção, no lugar da override, a compose.prod.yaml (Cap. 14).
+# Em produção, no lugar da override, a compose.prod.yaml (Cap. 16).
 services:
   proxy:
     image: nginx:1.29-alpine

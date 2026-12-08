@@ -1,5 +1,5 @@
 # Produção: segredos em arquivo, reinício, logs em JSON e borda revisada.
-# Uso, sempre com a borda do Cap. 13 (sem a compose.override.yaml):
+# Uso, sempre com a borda do Cap. 15 (sem a compose.override.yaml):
 #   docker compose -f compose.yaml -f compose.proxy.yaml \
 #                  -f compose.prod.yaml up -d
 services:

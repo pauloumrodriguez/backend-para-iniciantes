@@ -1,0 +1,166 @@
+# Requisições do Capítulo 11, na ordem das Seções 11.2 a 11.5.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: o projeto de marcos/cap-11 em execução e o elenco
+# carregado no banco (../elenco.sql). As cinco salas do elenco já
+# existem; a que o administrador cadastra aqui é a sexta.
+#
+# As datas são as do livro. Depois de 07/12/2026, troque a variável por
+# uma terça-feira futura.
+
+@api = http://localhost:8080/api/v1
+@senha = senha-de-teste-123
+@terca = 2026-12-08
+
+### Marina faz login (200)
+# @name loginMarina
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "{{senha}}"}
+
+### O administrador faz login (200)
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@empresa.example", "senha": "{{senha}}"}
+
+### Seção 11.2: a primeira página, duas salas por vez, maiores primeiro (200)
+GET {{api}}/salas?size=2&sort=capacidade,desc
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### A página seguinte: o desempate pelo id deixa a ordem estável (200)
+GET {{api}}/salas?size=2&sort=capacidade,desc&page=1
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Um tamanho grande demais é reduzido, e não recusado: "tamanho": 100 (200)
+GET {{api}}/salas?size=500
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Uma página além do fim: conteudo vazio, totais corretos (200)
+GET {{api}}/salas?page=9
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Um campo que a lista não ordena (400 requisicao-invalida)
+GET {{api}}/salas?sort=localizacao
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### O filtro de capacidade (200)
+GET {{api}}/salas?capacidadeMinima=10
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Capacidade mínima zero: o erro volta na lista erros (400 requisicao-invalida)
+GET {{api}}/salas?capacidadeMinima=0
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Uma sala pelo id (200)
+GET {{api}}/salas/3
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Uma sala que não existe (404 recurso-nao-encontrado)
+GET {{api}}/salas/99
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Sem token (401 nao-autenticado)
+GET {{api}}/salas
+
+### Seção 11.3: Marina tenta cadastrar uma sala (403 acesso-negado)
+POST {{api}}/salas
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Ipê", "capacidade": 12, "localizacao": "Bloco B, 2º andar",
+ "recursos": "Projetor, quadro branco"}
+
+### O preço da anotação: corpo inválido de quem não pode usar a rota (400 requisicao-invalida)
+POST {{api}}/salas
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"nome": "", "capacidade": 0}
+
+### O administrador cadastra a sala (201, com Location)
+POST {{api}}/salas
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Ipê", "capacidade": 12, "localizacao": "Bloco B, 2º andar",
+ "recursos": "Projetor, quadro branco"}
+
+### O mesmo nome outra vez (409 nome-de-sala-ja-cadastrado)
+POST {{api}}/salas
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Ipê", "capacidade": 8, "localizacao": "Bloco C"}
+
+### Seção 11.5: reduzir a Cedro para 4 lugares, com a reserva 42 de 6 (409 reducao-de-capacidade-recusada; RN14)
+PUT {{api}}/salas/3
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Cedro", "capacidade": 4, "localizacao": "Bloco A"}
+
+### Reduzir para 6: o limite é inclusivo. PUT substitui tudo (200)
+PUT {{api}}/salas/3
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Cedro", "capacidade": 6, "localizacao": "Bloco A"}
+
+### Devolver os 10 lugares da Cedro (200)
+PUT {{api}}/salas/3
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Cedro", "capacidade": 10, "localizacao": "Bloco A"}
+
+### Desativar a Cedro, que tem a reserva 42 pela frente (409 sala-com-reservas-pendentes; RN11)
+PATCH {{api}}/salas/3/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativa": false}
+
+### Marina tenta desativar uma sala (403 acesso-negado)
+PATCH {{api}}/salas/4/status
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"ativa": false}
+
+### Desativar a Jacarandá, que não tem reservas (204)
+PATCH {{api}}/salas/4/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativa": false}
+
+### A Jacarandá sumiu da lista (200)
+GET {{api}}/salas
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### E continua legível pelo id, com "ativa": false (200)
+GET {{api}}/salas/4
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Uma reserva na sala desativada (422 sala-inativa; RN06)
+POST {{api}}/reservas
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "salaId": 4,
+  "titulo": "Conversa individual",
+  "inicio": "{{terca}}T09:00:00-03:00",
+  "fim": "{{terca}}T09:30:00-03:00",
+  "numeroParticipantes": 2
+}
+
+### Reativar a Jacarandá (204)
+PATCH {{api}}/salas/4/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativa": true}

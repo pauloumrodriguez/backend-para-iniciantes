@@ -90,7 +90,7 @@ class OpenApiConfig {
                         .$ref("#/components/schemas/Problema")));
     }
 
-    /** Os cinco membros da RFC 9457 e as extensões do catálogo (Cap. 7). */
+    /** Os cinco membros da RFC 9457 e as extensões do catálogo (Cap. 9). */
     private static Schema<?> esquemaDoProblema() {
         return new ObjectSchema()
                 .addProperty("type", new StringSchema().format("uri"))
@@ -105,6 +105,6 @@ class OpenApiConfig {
                         new ObjectSchema()
                                 .addProperty("campo", new StringSchema())
                                 .addProperty("mensagem", new StringSchema())))
-                .addProperty("requestId", new StringSchema());   // Cap. 14
+                .addProperty("requestId", new StringSchema());   // Cap. 16
     }
 }

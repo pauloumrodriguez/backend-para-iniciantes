@@ -1,0 +1,51 @@
+spring:
+  application:
+    name: reservas
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/reservas}
+    username: ${DB_USUARIO:reservas}
+    password: ${DB_SENHA}                     # sem padrão, fora do Git
+
+  jpa:
+    open-in-view: false                       # Cap. 7
+    hibernate:
+      ddl-auto: validate                      # o esquema é do Flyway
+
+  flyway:
+    validate-migration-naming: true
+    placeholders:                       # V5 (Cap. 10); sem padrão
+      admin_email: ${ADMIN_EMAIL}
+      admin_senha_hash: ${ADMIN_SENHA_HASH}
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+
+  data:
+    web:
+      pageable:
+        default-page-size: 20
+        max-page-size: 100
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  web:
+    locale: pt_BR
+    locale-resolver: fixed
+
+# reservas.fuso-horario: padrão America/Sao_Paulo, definido no
+# ReservasProperties; sobrescreva com a variável RESERVAS_FUSO_HORARIO.
+
+reservas:
+  jwt:
+    segredo: ${RESERVAS_JWT_SEGREDO:}   # Base64, >= 256 bits; sem padrão
+    # validade: PT2H, padrão do JwtProperties
+

@@ -1,0 +1,262 @@
+# Requisições do Capítulo 13, na ordem das Seções 13.2 a 13.6.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: o projeto de marcos/cap-13 em execução, o elenco
+# carregado (../elenco.sql) e, logo depois, os dados deste capítulo
+# (dados.sql). Rode o arquivo inteiro de uma vez, em ordem: cada bloco
+# conta com o que os anteriores fizeram.
+#
+# As datas são as do livro. Depois de 07/12/2026, troque as variáveis por
+# uma semana futura (e carregue os dois scripts com a mesma segunda-feira).
+
+@api = http://localhost:8080/api/v1
+@senha = senha-de-teste-123
+@segunda = 2026-12-07
+
+### Marina faz login (200)
+# @name loginMarina
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "{{senha}}"}
+
+### Carlos faz login (200)
+# @name loginCarlos
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "carlos@empresa.example", "senha": "{{senha}}"}
+
+### Rafael faz login (200)
+# @name loginRafael
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "rafael@empresa.example", "senha": "{{senha}}"}
+
+### O administrador faz login (200)
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@empresa.example", "senha": "{{senha}}"}
+
+### Seção 13.3: Marina antecipa a reserva 42 em meia hora (200)
+PUT {{api}}/reservas/42
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "{{segunda}}T09:30:00-03:00",
+  "fim": "{{segunda}}T10:30:00-03:00",
+  "numeroParticipantes": 6
+}
+
+### Mudar de sala não é reagendar: o corpo não tem salaId (400 requisicao-invalida)
+PUT {{api}}/reservas/42
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "salaId": 5,
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "{{segunda}}T09:30:00-03:00",
+  "fim": "{{segunda}}T10:30:00-03:00",
+  "numeroParticipantes": 6
+}
+
+### O horário da revisão de sprint de Carlos (409 conflito-de-horario; RN07)
+PUT {{api}}/reservas/42
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "{{segunda}}T11:00:00-03:00",
+  "fim": "{{segunda}}T12:00:00-03:00",
+  "numeroParticipantes": 6
+}
+
+### Doze participantes na Cedro (422 capacidade-excedida; RN13)
+PUT {{api}}/reservas/42
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "{{segunda}}T09:30:00-03:00",
+  "fim": "{{segunda}}T10:30:00-03:00",
+  "numeroParticipantes": 12
+}
+
+### Carlos tenta reagendar a reserva de Marina (403 reserva-de-outro-usuario; RN08)
+PUT {{api}}/reservas/42
+Authorization: Bearer {{loginCarlos.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Alinhamento com a equipe de Paris",
+  "inicio": "{{segunda}}T09:30:00-03:00",
+  "fim": "{{segunda}}T10:30:00-03:00",
+  "numeroParticipantes": 6
+}
+
+### Seção 13.2: reagendar a 38, que já terminou (422 reserva-encerrada; RN09)
+PUT {{api}}/reservas/38
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Retrospectiva",
+  "inicio": "{{segunda}}T14:00:00-03:00",
+  "fim": "{{segunda}}T15:00:00-03:00",
+  "numeroParticipantes": 5
+}
+
+### Reagendar a 40, em andamento (422 reserva-em-andamento; RN09)
+PUT {{api}}/reservas/40
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Entrevista",
+  "inicio": "{{segunda}}T14:00:00-03:00",
+  "fim": "{{segunda}}T15:00:00-03:00",
+  "numeroParticipantes": 2
+}
+
+### Reagendar a 57, cancelada: o status vem antes do tempo (409 reserva-ja-cancelada; RN09)
+PUT {{api}}/reservas/57
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Visita do fornecedor",
+  "inicio": "{{segunda}}T14:00:00-03:00",
+  "fim": "{{segunda}}T15:00:00-03:00",
+  "numeroParticipantes": 3
+}
+
+### Seção 13.4: Rafael cancela a entrevista em andamento (204)
+PATCH {{api}}/reservas/40/cancelamento
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{"motivo": "A entrevista terminou mais cedo"}
+
+### O administrador cancela uma reserva de Carlos (204)
+PATCH {{api}}/reservas/47/cancelamento
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"motivo": "Sala reservada para a auditoria externa"}
+
+### Rafael tenta cancelar a reserva de Marina (403 reserva-de-outro-usuario; RN08)
+PATCH {{api}}/reservas/42/cancelamento
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{"motivo": "Preciso da sala"}
+
+### Cancelar de novo a 57 (409 reserva-ja-cancelada; RN09)
+PATCH {{api}}/reservas/57/cancelamento
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{"motivo": "Fornecedor remarcou"}
+
+### Cancelar a 38, que já terminou (422 reserva-encerrada; RN09)
+PATCH {{api}}/reservas/38/cancelamento
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"motivo": "Não aconteceu"}
+
+### Cancelar sem motivo (400 requisicao-invalida, com motivo na lista erros)
+PATCH {{api}}/reservas/42/cancelamento
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{}
+
+### Apagar não existe: reservas não são apagadas (405, com o cabeçalho Allow)
+DELETE {{api}}/reservas/42
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Seção 13.5: as reservas de Carlos, com a 47 cancelada e o motivo (200)
+GET {{api}}/reservas/minhas
+Authorization: Bearer {{loginCarlos.response.body.token}}
+
+### A lista só ordena por inicio e fim (400 requisicao-invalida)
+GET {{api}}/reservas/minhas?sort=titulo
+Authorization: Bearer {{loginCarlos.response.body.token}}
+
+### Marina na lista dos administradores (403 acesso-negado)
+GET {{api}}/reservas
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### As confirmadas da Cedro na segunda-feira: a 42 e a 45 (200)
+GET {{api}}/reservas?salaId=3&data={{segunda}}&status=CONFIRMADA
+Authorization: Bearer {{loginAdmin.response.body.token}}
+
+### Só as canceladas: 40, 47 e 57 (200)
+GET {{api}}/reservas?status=CANCELADA
+Authorization: Bearer {{loginAdmin.response.body.token}}
+
+### Um status que não existe (400 requisicao-invalida)
+GET {{api}}/reservas?status=PENDENTE
+Authorization: Bearer {{loginAdmin.response.body.token}}
+
+### Seção 13.6: o administrador tenta desativar a própria conta (422 autodesativacao; RN15)
+PATCH {{api}}/usuarios/1/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Carlos tem reservas pela frente (409 usuario-com-reservas-pendentes; RN15)
+PATCH {{api}}/usuarios/3/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Marina tenta desativar uma conta (403 acesso-negado)
+PATCH {{api}}/usuarios/6/status
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Helena, sem reservas, é desativada (204)
+PATCH {{api}}/usuarios/6/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+### Helena tenta entrar (401 usuario-desativado; RN12)
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "helena@empresa.example", "senha": "{{senha}}"}
+
+### Helena é reativada (204)
+PATCH {{api}}/usuarios/6/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": true}
+
+### Uma conta que não existe (404 recurso-nao-encontrado)
+PATCH {{api}}/usuarios/99/status
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"ativo": false}
+
+# A recusa 422 ultimo-administrador-ativo só aparece com dois
+# administradores desativando um ao outro ao mesmo tempo: em sequência, a
+# recusa autodesativacao chega antes. O teste CorridaDeAdministradoresTest,
+# no projeto, provoca a corrida.

@@ -1,0 +1,6 @@
+spring:
+  application:
+    name: reservas
+
+# reservas.fuso-horario: padrão America/Sao_Paulo, definido no
+# ReservasProperties; sobrescreva com a variável RESERVAS_FUSO_HORARIO.

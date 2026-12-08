@@ -6,156 +6,130 @@ Em todas as respostas, agora é quinta-feira, 3 de dezembro de 2026, 9h em São 
 
 ### Pergunta 1 — Na fronteira do tempo
 
-Antes de olhar caso a caso, vale fixar o método. Para cada pedido, percorremos as regras na ordem em que o sistema as aplica a uma criação de reserva: primeiro as **regras de período**, que dependem apenas do intervalo e do relógio (RN03, RN04 e RN05, nessa ordem), e depois as **regras de reserva**, que dependem da sala (RN06, RN13 e, por último, RN07). A sala 3 está ativa (RN06) e nenhum pedido informa o número de participantes, então consideramos que todos respeitam a capacidade de 10 (RN13).
+O método: percorrer as regras na ordem em que o sistema as aplica a uma criação. Primeiro as de período, que dependem só do intervalo e do relógio (RN03, RN04, RN05); depois as que dependem da sala (RN06, RN13, RN07). A sala 3 está ativa, e nenhum pedido informa participantes acima de 10.
 
-| Pedido                       | Resultado                       | Justificativa                                                                                                                                                                                                                                                                                          |
-| :--------------------------- | :------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| a) Seg, 07/12, 19h30 às 20h  | **Aceito** (`201`)              | Está no futuro (RN03). Dura exatamente 30 minutos, e o limite inferior é inclusivo (RN04). É dia útil, começa depois das 8h e termina **exatamente** às 20h, o que é permitido (RN05). Não há outra reserva nesse horário (RN07). Dois limites inclusivos atingidos no mesmo pedido, e nenhum violado. |
-| b) Seg, 07/12, 7h45 às 8h30  | `422`, **RN05**                 | A duração de 45 minutos é válida, mas o início é anterior às 8h. O fato de a maior parte do intervalo cair dentro da janela não ajuda: a regra exige `inicio >= 08:00`.                                                                                                                                |
-| c) Sex, 04/12, 16h às 20h01  | `422`, **RN04** (e também RN05) | O pedido dura 4h01, um minuto além do máximo (RN04), e termina depois das 20h (RN05). Duas regras violadas; a discussão está ao final da resposta.                                                                                                                                                     |
-| d) Ter, 08/12, 10h às 14h    | **Aceito** (`201`)              | Dura exatamente 4 horas, e o limite superior é inclusivo (RN04). Terça-feira, dentro da janela, sem outra reserva no dia.                                                                                                                                                                              |
-| e) Seg, 07/12, 11h às 11h45  | **Aceito** (`201`)              | É a reserva **encostada** na reserva 42. Pela fórmula da RN07: `inicio_nova < fim_42` vira `11:00 < 11:00`, que é falso; como as duas condições precisam ser verdadeiras, não há conflito. Às 11h em ponto, a sala já está livre.                                                                      |
-| f) Seg, 07/12, 9h30 às 10h15 | `409`, **RN07**                 | Passa por todas as regras de período (45 minutos, dentro da janela, no futuro), mas sobrepõe os primeiros 15 minutos da reserva 42: `9:30 < 11:00` e `10:15 > 10:00`, ambas verdadeiras. O pedido em si é válido; ele colide com uma reserva que já existe.                                            |
-| g) Sex, 25/12, 10h às 11h    | **Aceito** (`201`)              | É Natal, mas feriados estão fora do escopo da v1 (Seção 2.1). Para a RN05, 25 de dezembro de 2026 é apenas uma sexta-feira. Não é um defeito, e sim uma **limitação conhecida e documentada**.                                                                                                         |
-| h) Qui, 03/12, 8h30 às 9h30  | `422`, **RN03**                 | O início (8h30) já passou. A metade final do intervalo, das 9h às 9h30, ainda está no futuro, mas a regra exige `inicio > agora`. Quem precisa da sala agora deve pedir um intervalo que comece depois das 9h, como das 9h15 às 10h.                                                                   |
+| Pedido | Resultado | Justificativa |
+| :--- | :--- | :--- |
+| a) Seg, 07/12, 19h30 às 20h | **Aceito** (`201`) | No futuro, 30 minutos (o mínimo é inclusivo), dia útil, termina **exatamente** às 20h, o que é permitido. Dois limites atingidos no mesmo pedido, e nenhum violado. |
+| a) Seg, 07/12, 7h45 às 8h30 | `422`, **RN05** | A duração de 45 minutos é válida, mas o início é anterior às 8h. Que a maior parte do intervalo caia dentro da janela não ajuda. |
+| b) Ter, 08/12, 10h às 14h | **Aceito** (`201`) | Exatamente 4 horas, e o máximo é inclusivo. Dia útil, dentro da janela, sem outra reserva. |
+| b) Sex, 04/12, 16h às 20h01 | `422`, **RN04** | Dura 4h01, um minuto além do máximo, e também termina depois das 20h (RN05). Ver o item d. |
+| c) Seg, 07/12, 11h às 11h45 | **Aceito** (`201`) | É a reserva **encostada** na 42. Pela fórmula, `inicio_nova < fim_42` é `11:00 < 11:00`, falso, e não há conflito. Às 11h em ponto a sala está livre. |
+| c) Seg, 07/12, 9h30 às 10h15 | `409`, **RN07** | Passa pelas regras de período e sobrepõe os primeiros 15 minutos da 42: `9:30 < 11:00` e `10:15 > 10:00`. O pedido é válido e colide com uma reserva que já existe. |
+| c) Sex, 25/12, 10h às 11h | **Aceito** (`201`) | É Natal, mas feriados estão fora da v1 (Seção 2.1). Para a RN05, é uma sexta-feira. Uma limitação conhecida, e não um defeito. |
+| c) Qui, 03/12, 8h30 às 9h30 | `422`, **RN03** | O início já passou. A metade final ainda está no futuro, mas a regra exige `inicio > agora`. Das 9h15 às 10h, seria aceito. |
 
-**Em qual pedido a resposta mudaria se a fórmula usasse `<=` no lugar de `<`?**
+**d) O `<=` e o pedido com duas violações.**
 
-No pedido **(e)**. Com `inicio_nova <= fim_existente`, a primeira condição passaria a ser `11:00 <= 11:00`, verdadeira; a segunda (`11:45 > 10:00`) já era verdadeira; o pedido seria recusado com `409` por "conflitar" com uma reunião que termina exatamente quando ele começa. O mesmo aconteceria, do outro lado, com um pedido que terminasse às 10h em ponto, se a segunda condição usasse `>=`. Nenhum dos oito pedidos termina às 10h, por isso só o (e) é afetado.
+Com `<=`, muda o pedido das **11h às 11h45**: `11:00 <= 11:00` passa a ser verdadeiro, a segunda condição já era, e o pedido seria recusado com `409` por "conflitar" com uma reunião que termina quando ele começa. Ninguém conseguiria marcar duas reuniões seguidas na mesma sala. É o caso de borda que separa a implementação correta da ingênua, e por isso os intervalos são semiabertos.
 
-O erro parece pequeno, mas tem um efeito enorme no uso real: ninguém conseguiria marcar duas reuniões seguidas na mesma sala, e as equipes passariam a deixar intervalos artificiais entre reservas. É por isso que a RN07 usa intervalos **semiabertos** `[inicio, fim)`, e por isso os testes do Capítulo 12 verificam exatamente esse caso de borda.
-
-**Em qual pedido mais de uma regra é violada, e o código de status muda por isso?**
-
-No pedido **(c)**, que viola a RN04 e a RN05. O código de status **não muda**: as duas são regras de negócio sobre o próprio pedido, e ambas produzem `422`. O que a resposta precisa decidir é **qual regra informar** no campo `regra`. O livro avalia as regras de período em uma ordem fixa (RN03, RN04, RN05) e interrompe a avaliação na **primeira violação** (Capítulos 5 e 10). A resposta traz, portanto, `"regra": "RN04"`.
-
-Duas consequências práticas. Primeiro, o cliente descobre uma violação por vez: se corrigir apenas a duração, mantendo o fim às 20h01 (por exemplo, das 16h01 às 20h01), receberá um novo `422`, agora com `"regra": "RN05"`. Segundo, a ordem precisa ser **fixa e documentada**: se ela variasse de uma execução para outra, o mesmo pedido poderia devolver ora `RN04`, ora `RN05`, e o RNF04 (previsibilidade de erros) estaria violado. Um pedido das 16h às 20h, aliás, passaria pelas duas regras: dura exatamente 4 horas e termina exatamente às 20h.
+O pedido de **sexta-feira, das 16h às 20h01**, viola a RN04 e a RN05. O código **não muda**: as duas são regras sobre o próprio pedido, e as duas dão `422`. O que precisa ser decidido é **qual regra informar**. As regras de período são avaliadas em ordem fixa, RN03, RN04, RN05, e a primeira violação encerra a avaliação (Capítulo 5): a resposta traz `"regra": "RN04"`. O cliente descobre uma violação por vez. Se corrigir só a duração, das 16h01 às 20h01, recebe outro `422`, agora com `RN05`. E a ordem precisa ser fixa e documentada: se variasse, o mesmo pedido devolveria ora `RN04`, ora `RN05`, e o RNF04 estaria violado.
 
 ### Pergunta 2 — Quem responde primeiro
 
-**a) Marina reagenda a reserva 57: `403 Forbidden` (RN08).**
+**a) `403` para o reagendamento, com `"regra": "RN08"`; `404` para a consulta da 999.**
 
-A reserva 57 existe, então a verificação de existência passa. Em seguida vem a propriedade: Marina tem papel `ROLE_USER`, e a reserva pertence a Rafael. A RN08 recusa a operação, e a avaliação termina aí. Que a reserva 57 também esteja cancelada (o que levaria a `409`) e encerrada é irrelevante para Marina, e, como veremos na justificativa da ordem, ela nem deve ficar sabendo disso.
+A reserva 57 existe, e a verificação seguinte é a propriedade: Marina é usuária comum, e a reserva é de Rafael. A RN08 recusa, e a avaliação termina ali. Que a 57 também esteja cancelada e encerrada é irrelevante para Marina, e ela nem deve ficar sabendo. A reserva 999 não existe: não há reserva para avaliar, e a resposta é `404`, sem o campo `regra`.
 
-**b) Rafael cancela a reserva 57: `409 Conflict` (RN09).**
+**b) `409 Conflict`, com `"regra": "RN09"`.**
 
-Rafael é o dono, então a RN08 passa. A reserva 57 é, ao mesmo tempo, **cancelada** (desde terça-feira) e **encerrada** (terminou na quarta-feira às 15h, antes de agora). As duas situações levariam a respostas diferentes: `409` para a cancelada e `422` para a encerrada. A regra de precedência resolve o impasse: o **status é verificado antes da fase**, e a resposta é `409`, com `"regra": "RN09"`.
+Rafael é o dono, e a RN08 passa. A 57 é, ao mesmo tempo, **cancelada** e **encerrada** (terminou ontem às 15h). Cancelada daria `409`, e encerrada, `422`. O status é conferido antes da fase, e a resposta é `409`.
 
-**c) Ana corrige o título da reserva em andamento: `422 Unprocessable Entity` (RN09).**
+**c) `422 Unprocessable Entity`, com `"regra": "RN09"`.**
 
-Ana é administradora, e a RN08 permite que ela atue sobre qualquer reserva. Mas a RN09 vale para todos, inclusive para administradores: às 9h, a reserva de Rafael (das 8h30 às 10h) está **em andamento**, e uma reserva em andamento não pode ser reagendada. O fato de a mudança ser apenas no título não altera a resposta. O reagendamento (`PUT`) é uma operação sobre a reserva como um todo, e não sobre campos isolados. A v1 não oferece uma operação separada para editar o título.
+Ana é administradora, e a RN08 a deixa agir sobre qualquer reserva. Mas a RN09 vale para todos: às 9h, a reserva de Rafael, das 8h30 às 10h, está **em andamento**, e não pode ser reagendada. Mudar só o título não altera a resposta: o `PUT` age sobre a reserva inteira, e a v1 não tem uma operação separada para o título.
 
-**d) Marina consulta a reserva 999: `404 Not Found`.**
+**d) Por que essa ordem, e como mudar de sala.**
 
-Não há reserva para avaliar. Nenhuma das regras seguintes (propriedade, ciclo de vida) tem sobre o que operar.
+Antes de tudo vem a autenticação: com a conta desativada, qualquer dessas operações receberia `401` (RN12), sem que o servidor procurasse a reserva. Depois:
 
-**Por que essa ordem: existência, propriedade, status, fase?**
+- **Existência antes da propriedade:** não há como decidir de quem é o que não existe.
+- **Propriedade antes do ciclo de vida:** por **segurança** e por **relevância**. Com a ordem invertida, Marina receberia `409` ao tentar reagendar a 57, e descobriria que uma reserva de outra pessoa foi cancelada. E, para quem não tem direito de agir, o único fato relevante é esse.
+- **Status antes da fase:** por **determinismo**. Uma reserva pode ser cancelada e encerrada ao mesmo tempo, e sem precedência duas implementações razoáveis responderiam códigos diferentes. O fato mais relevante é o cancelamento, uma decisão registrada com autor e motivo (RN10), e o `409` leva o cliente a reler o estado e encontrá-la.
 
-Antes de todas elas, vale lembrar, vem a autenticação: se a conta de Marina estivesse desativada, todas as quatro operações receberiam `401` (RN12), sem que o servidor sequer procurasse a reserva. Depois disso:
+Para mover uma reserva da sala 3 para a 5, o reagendamento não serve: ele nunca troca a sala (RN09), e o corpo do `PUT` nem tem o campo `salaId`. Rafael compõe duas operações, **nesta ordem**:
 
-- **Existência antes da propriedade:** não há como decidir de quem é algo que não existe. A propriedade é uma comparação entre o dono da reserva e o usuário autenticado; sem reserva, não há dono a comparar.
-- **Propriedade antes do ciclo de vida:** por **segurança** e por **relevância**. Se o ciclo de vida fosse verificado primeiro, Marina receberia `409` ao tentar reagendar a reserva 57, e descobriria que uma reserva de outra pessoa foi cancelada, uma informação que não lhe pertence. Além disso, para quem não tem direito de agir, o único fato relevante é justamente esse: não tem direito. Qualquer outro motivo de recusa seria ruído.
-- **Status antes da fase:** por **determinismo** e por **lógica de negócio**. Uma reserva pode ser cancelada e encerrada ao mesmo tempo; sem uma precedência definida, duas implementações razoáveis responderiam códigos diferentes para a mesma situação, violando o RNF04. E o fato mais relevante sobre a reserva 57 é ter sido cancelada, uma decisão registrada por alguém (RN10), e não o fato derivado de que ela também já teria terminado. O `409` orienta o cliente a reler o estado, onde encontrará o cancelamento com seu motivo.
+1. **Cria a nova reserva na sala 5**, com o mesmo intervalo. Ela passa por todas as regras: a sala 5 ativa, com capacidade e livre. As duas reservas de Rafael coexistem por um instante, e a RN07 não se importa, porque compara só reservas da mesma sala.
+2. **Cancela a antiga na sala 3**, com um motivo como "Transferida para a sala 5".
 
-**Como Rafael move uma reserva futura da sala 3 para a sala 5?**
-
-O reagendamento não serve: ele nunca troca a sala (RN09), e o próprio contrato do `PUT` não tem o campo `salaId`. O caminho é compor duas operações, **nesta ordem**:
-
-1. **Criar a nova reserva na sala 5** (`POST /api/v1/reservas`, com o mesmo intervalo e o mesmo número de participantes). Ela passa por todas as regras: a sala 5 precisa estar ativa (RN06), comportar os participantes (RN13) e estar livre no intervalo (RN07). As duas reservas de Rafael podem coexistir por alguns instantes, porque estão em salas diferentes, e a RN07 só compara reservas da mesma sala.
-2. **Cancelar a reserva antiga na sala 3** (`PATCH /api/v1/reservas/{id}/cancelamento`), com um motivo como "Transferida para a sala 5".
-
-A ordem importa porque as duas operações **não são atômicas** entre si. Criando primeiro, se a nova reserva for recusada (a sala 5 está ocupada, por exemplo), Rafael continua com a reserva original. Na ordem inversa, um cancelamento seguido de uma criação recusada deixaria Rafael sem sala nenhuma, e o horário liberado na sala 3 poderia já ter sido ocupado por outra pessoa. Se o cliente falhar entre os dois passos, o pior resultado na ordem correta é Rafael ficar temporariamente com duas salas, um estado fácil de corrigir com um cancelamento. É uma regra geral de composição: **entre duas ordens possíveis, prefira aquela cuja falha no meio do caminho deixa o sistema em um estado seguro**.
+As duas operações não são atômicas entre si. Criando primeiro, uma recusa deixa Rafael com a reserva original. Na ordem inversa, um cancelamento seguido de uma criação recusada o deixaria sem sala, e o horário liberado na sala 3 poderia já ter outro dono. Se o cliente falhar entre os dois passos, o pior caso é Rafael ficar com duas salas, que um cancelamento corrige. A regra geral: **entre duas ordens possíveis, escolha aquela cuja falha no meio deixa o sistema em um estado seguro**.
 
 ### Pergunta 3 — A reforma da sala 3
 
-Estado de partida: a sala 3 tem capacidade 10 e duas reservas confirmadas que ainda não terminaram (`fim > agora`): a de Rafael, em andamento até as 10h, com 6 participantes, e a de Marina, na próxima terça-feira, com 8.
+**a) Para 8: aceita (`200`). Para 6: `409`, com `"regra": "RN14"`.**
 
-**a) Redução de capacidade para 8 e para 6.**
+As reservas que ainda não terminaram têm 6 e 8 participantes, e o limite é inclusivo: oito pessoas cabem em uma sala de 8. Com 6, a reunião de Marina deixaria de caber.
 
-- **Para 8: aceita** (`200`). A RN14 exige que a nova capacidade não seja menor que o número de participantes de nenhuma reserva confirmada pendente. As duas reservas pendentes têm 6 e 8 participantes, e o limite é inclusivo: uma reunião de 8 pessoas cabe em uma sala de 8.
-- **Para 6: recusada com `409 Conflict`** (RN14). A reserva de Marina, com 8 participantes, deixaria de caber. A de Rafael, com 6, não seria problema. Reservas encerradas ou canceladas, por maiores que tenham sido, não entram na conta.
+Não é `422` porque o obstáculo é de outra natureza. Na RN13, o **próprio pedido** viola a regra: 11 pessoas em uma sala de 10 é inaceitável em qualquer estado do sistema. Na RN14, o pedido é válido em si: uma sala de capacidade 6 é perfeitamente possível. O que impede a redução é o **estado atual**, a reserva de Marina. O pedido seria aceito em outro momento, se a reserva fosse cancelada ou reagendada com menos gente, e a reação esperada é reler o estado e decidir de novo: a definição do `409`.
 
-**Por que `409`, e não `422` como na RN13?** Porque o obstáculo tem outra natureza. Na RN13, o **próprio pedido** viola a regra: uma reserva de 11 pessoas em uma sala de 10 é inaceitável em qualquer estado do sistema, e insistir nela falhará sempre (`422`). Na RN14, o pedido **por si só é válido**: uma sala com capacidade 6 é perfeitamente possível, e Ana poderia cadastrar outra sala assim sem nenhum problema. O que impede a redução é a sua **incompatibilidade com o estado atual**, a reserva de Marina, que já existe. É a definição de `409` do Capítulo 1: o pedido seria aceitável em outro momento (bastaria a reserva de Marina ser cancelada ou reagendada com menos participantes), e a reação esperada do cliente é reler o estado e decidir de novo.
+**b) `409 Conflict`, com `"regra": "RN11"`.**
 
-**b) Desativação da sala às 9h: `409 Conflict` (RN11).**
+A sala tem duas reservas pendentes, e a de Rafael **conta**, mesmo já tendo começado: uma reserva em andamento tem `fim > agora`, e a sala está ocupada neste momento. Ana tem dois caminhos:
 
-A sala 3 tem duas reservas pendentes, e a de Rafael **conta**, mesmo já tendo começado: uma reserva em andamento ainda tem `fim > agora`, e a sala está literalmente ocupada neste momento. A RN11 recusa a desativação.
+- **cancelar as duas e desativar em seguida**, cada cancelamento com um motivo, como "Sala 3 interditada para reforma", e Ana registrada como autora (RN10). O cancelamento antecipado da reunião em curso é permitido;
+- **esperar o fim da reunião de Rafael**, às 10h, cancelar só a de Marina e desativar. É o caminho menos disruptivo.
 
-Ana tem dois caminhos:
+Entre o último cancelamento e a desativação, alguém pode criar uma reserva nova na sala, que ainda está ativa. A desativação volta a receber `409`, e Ana repete. Com a RN11 protegida contra corridas (Capítulo 11), o sistema **nunca** termina com uma sala inativa e uma reunião por acontecer nela, ainda que o caminho exija mais de uma tentativa.
 
-- **Cancelar as duas reservas e desativar em seguida.** O cancelamento antecipado da reserva de Rafael é permitido pela RN09; o da reserva de Marina também, por ser futura. Cada cancelamento exige um motivo (por exemplo, "Sala 3 interditada para reforma") e registra Ana como autora (RN10).
-- **Esperar o término da reunião de Rafael** às 10h, cancelar apenas a reserva de Marina e então desativar. É o caminho menos disruptivo: a reunião em curso não é interrompida, e a reforma provavelmente não começa no meio dela.
+**c) Nem uma coisa nem outra.**
 
-Um detalhe sob concorrência: entre o último cancelamento e a desativação, alguém pode criar uma nova reserva na sala 3, que ainda está ativa. Nesse caso, a desativação volta a receber `409`, e Ana precisa repetir o processo. A RN11, protegida contra corridas (Capítulo 11), garante que o sistema **nunca** termine com uma sala inativa e uma reunião confirmada ainda por acontecer nela, ainda que o caminho até a desativação exija mais de uma tentativa.
+- **Reagendar trocando a sala?** Não. O reagendamento nunca troca a sala, e ser administradora não muda isso.
+- **Criar a reserva "em nome de Marina"?** Também não. O dono de uma reserva é quem está autenticado na criação (Seção 2.2). Se Ana criasse a reserva na sala 5, a dona seria **Ana**: a reserva não apareceria na lista de Marina, Marina não poderia detalhá-la, reagendá-la nem cancelá-la (RN08), e o registro diria que foi Ana quem reservou.
 
-**c) Transferir a reunião de Marina para a sala 5.**
+O caminho que respeita as regras é a composição da Pergunta 2 com dois atores. Ana avisa Marina por fora do sistema, porque a v1 não envia notificações. **Marina cria** a nova reserva na sala 5. A reserva antiga é **cancelada**, por Marina ou por Ana, com um motivo como "Transferida para a sala 5: reforma da sala 3". Sem reservas pendentes, Ana **desativa** a sala. Cada passo deixa um rastro coerente: quem reservou a sala 5 é quem vai usá-la, e quem cancelou assumiu o cancelamento com nome e motivo.
 
-- **Reagendar trocando a sala?** Não. O reagendamento nunca troca a sala (RN09), e o contrato do `PUT` nem tem o campo `salaId`. Ser administradora não muda isso.
-- **Ana criar a nova reserva "em nome de Marina"?** Também não. Ninguém cria reservas para outra pessoa, nem o administrador (Seção 2.2): o dono de uma reserva é sempre o usuário autenticado no momento da criação. Se Ana criasse a reserva na sala 5, **Ana** seria a dona. A reserva não apareceria na lista de Marina (`GET /api/v1/reservas/minhas`), e Marina não poderia detalhá-la, reagendá-la nem cancelá-la (RN08). O registro diria, além disso, que foi Ana quem reservou a sala, o que não é verdade do ponto de vista do negócio.
+**d) Ganha-se um passo; perde-se a decisão consciente e a reversibilidade.**
 
-O caminho que respeita as regras repete a composição da Pergunta 2, agora com dois atores:
+O ganho é real: uma operação em vez de várias, e nenhuma corrida entre o último cancelamento e a desativação, porque as duas coisas aconteceriam juntas.
 
-1. Ana avisa Marina da reforma, por fora do sistema, já que a v1 não envia notificações (Seção 2.1).
-2. **Marina cria** a nova reserva na sala 5, com o mesmo intervalo e os 8 participantes. A sala 5 precisa estar ativa, comportar 8 pessoas e estar livre.
-3. A reserva antiga na sala 3 é **cancelada**, por Marina ou por Ana, com um motivo como "Transferida para a sala 5: sala 3 em reforma".
-4. Sem reservas pendentes (e depois do término da reunião de Rafael, ou do seu cancelamento), Ana **desativa** a sala 3.
+O que enfraquece é a garantia que motivou a RN11, a terceira dor de Ana: **nenhuma decisão administrativa atropela reservas confirmadas sem que alguém assuma, com nome e justificativa, cada cancelamento**. Com o cancelamento automático, um clique em "desativar" apagaria vinte reuniões com um motivo genérico, e ninguém teria olhado para elas uma a uma. Dois agravantes tornam a troca pior do que parece:
 
-Repare que o sistema não oferece um atalho para essa operação, e isso é uma escolha. Cada passo deixa um rastro coerente: quem reservou a sala 5 é quem vai usá-la, e quem cancelou a reserva da sala 3 assumiu esse cancelamento com nome e motivo.
+- **A operação deixa de ser reversível.** Desativar uma sala se desfaz reativando-a; um cancelamento é definitivo (Seção 2.3). Desativar a sala errada por engano passaria a custar vinte reuniões, que reativar a sala não devolve.
+- **A v1 não tem notificações** (Seção 2.1). Ninguém seria avisado: Marina descobriria o cancelamento na porta da sala, que é exatamente a "descoberta na véspera" de que Ana se queixava, agora do lado de quem reservou.
+
+A RN11 troca a conveniência por uma recusa **no momento da decisão**, com a lista do que precisa ser resolvido. Quando houver notificações, o cancelamento em lote pode voltar à mesa, como operação explícita e confirmada, e não como efeito colateral.
 
 ### Pergunta 4 — Os dois administradores
 
-**a) A intercalação que deixa o sistema sem administrador.**
+**a) A intercalação, e por que a autodesativação não ajuda.**
 
-Cada requisição aplica a RN15 de forma ingênua, verificando e depois gravando:
+| Instante | Ana desativa Bruno | Bruno desativa Ana |
+| :---: | :--- | :--- |
+| t1 | O alvo não sou eu; Bruno existe; administradores ativos: 2. Ok. | |
+| t2 | | O alvo não sou eu; Ana existe; administradores ativos: 2. Ok. |
+| t3 | Grava: Bruno inativo. | |
+| t4 | | Grava: Ana inativa. |
 
-| Instante | Ana desativa Bruno                                                                                                                         | Bruno desativa Ana                                                                                                     |
-| :------: | :----------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------- |
-|    t1    | O alvo não sou eu; Bruno existe; administradores ativos: 2 (Ana e Bruno), logo Bruno não é o último; Bruno não tem reservas pendentes. Ok. |                                                                                                                        |
-|    t2    |                                                                                                                                            | O alvo não sou eu; Ana existe; administradores ativos: 2, logo Ana não é a última; Ana não tem reservas pendentes. Ok. |
-|    t3    | Grava: Bruno inativo.                                                                                                                      |                                                                                                                        |
-|    t4    |                                                                                                                                            | Grava: Ana inativa.                                                                                                    |
+Nenhum administrador ativo, e sem conserto pela API: só administradores reativam contas, e não há rota de promoção. Resta intervir à mão no banco.
 
-Resultado: nenhum administrador ativo. Como a API não tem rota de promoção e só administradores reativam contas, o sistema fica **sem conserto pela API**: a única saída é uma intervenção manual no banco de dados.
+A proibição de autodesativação garante um administrador ativo só em uma execução **sequencial**, em que o autor do pedido continua ativo no fim. Aqui, nenhum dos dois desativa a si mesmo: cada um é o alvo do outro. A RN12 também não ajuda: ela confere a conta no **início** da requisição, e a de Bruno já tinha passado por ali quando a desativação dele foi gravada.
 
-A **proibição de autodesativação não impede** o desfecho porque nenhum dos dois está desativando a si mesmo: cada um é o alvo da requisição do outro. Essa proibição garante a existência de pelo menos um administrador apenas em uma execução **sequencial**, porque nela o autor da requisição continua ativo ao final. Sob concorrência, o autor de uma requisição pode ser desativado pela outra, e a garantia desaparece.
+**b) *Write skew*.**
 
-Note também que a RN12 não ajuda: ela verifica a conta no **início** de cada requisição. Quando a desativação de Ana chega ao banco, a requisição de Bruno já passou pela autenticação e segue normalmente.
+A estrutura é a mesma do *double booking*: duas operações **leem o mesmo conjunto** (os administradores ativos; as reservas da sala no intervalo), **conferem uma condição** sobre ele ("restará um administrador"; "não há sobreposição") e **gravam coisas diferentes** (contas diferentes; reservas diferentes) que, somadas, violam a condição que cada uma conferiu.
 
-**b) O nome da anomalia: _write skew_.**
+Não é uma atualização perdida porque ninguém sobrescreve ninguém. Na atualização perdida, duas operações alteram **o mesmo item**, e um efeito desaparece: é o risco do reagendamento e do cancelamento simultâneos da mesma reserva. No *write skew*, as duas gravações sobrevivem, e é a sobrevivência das duas que viola a regra. Olhando cada gravação sozinha, nada parece errado.
 
-O que ela tem em comum com o _double booking_ da RN07 é a estrutura em três passos:
+**c) Nenhuma das duas resolve.**
 
-1. **Duas operações leem o mesmo conjunto de dados.** Aqui, o conjunto dos administradores ativos; no _double booking_, as reservas confirmadas da sala no intervalo pedido.
-2. **Cada uma verifica uma condição sobre esse conjunto.** "Restará pelo menos um administrador"; "não há sobreposição".
-3. **Cada uma grava algo diferente.** Aqui, contas diferentes; lá, reservas diferentes. Combinadas, essas gravações violam a condição que cada operação verificou e considerou satisfeita.
+Conferir de novo **encurta a janela, e não a fecha**: entre a segunda conferência e a gravação ainda cabe a outra requisição. Qualquer número de conferências extras deixa o mesmo problema, porque conferir e gravar continuam sendo passos separados.
 
-**Não é uma atualização perdida.** Em uma atualização perdida, duas operações alteram **o mesmo item**, e a última gravação sobrescreve a primeira: um efeito desaparece. É o risco do reagendamento e do cancelamento simultâneos da mesma reserva (RN09). No _write skew_, nenhuma gravação sobrescreve a outra, porque cada uma altera um item diferente. As duas sobrevivem, e é justamente a sobrevivência das duas que viola a regra. Por isso o _write skew_ é mais traiçoeiro: olhando cada gravação isoladamente, nada parece errado.
+A trava na memória do servidor falha porque o sistema pode rodar em várias instâncias (Capítulo 1): as requisições de Ana e de Bruno podem cair em instâncias diferentes, cada uma com a sua trava, e nunca esperariam uma pela outra.
 
-**c) "Verificar de novo antes de gravar" resolve? E uma trava na memória do servidor?**
+O que resolve é tornar conferência e gravação **indivisíveis em relação às outras operações sobre o mesmo conjunto**, com um ponto de espera **único para todas as instâncias**. No livro, esse ponto é o banco: no Capítulo 13, a desativação trava os administradores ativos, sempre na mesma ordem, **antes** de contá-los. A requisição de Bruno espera a de Ana; quando conta, encontra só Ana, que é o alvo, e recebe `422` (RN15). O sistema termina com Ana ativa e Bruno inativo, um estado legítimo, que Ana desfaz reativando Bruno se tudo foi um mal-entendido.
 
-**Verificar de novo não resolve.** A segunda verificação apenas encurta a janela entre ler e gravar, mas não a elimina: entre a nova verificação e a gravação ainda há tempo para a outra requisição agir. Qualquer número de verificações extras deixa o mesmo problema, porque verificar e gravar continuam sendo passos separados. É a essência do padrão **verificar-e-agir** (_check-then-act_): o defeito não está em verificar mal, e sim em agir com base em uma leitura que pode ter envelhecido.
+**d) A janela aceita.**
 
-**Uma trava na memória do servidor também não resolve.** O sistema pode rodar em várias instâncias (Capítulo 1), e as requisições de Ana e de Bruno podem ser atendidas por instâncias diferentes, cada uma com sua própria memória e, portanto, sua própria trava. Elas nunca esperariam uma pela outra. A trava também desapareceria a cada reinício da instância.
+**Como acontece:** a desativação confere se Carlos tem reservas pendentes, não encontra nenhuma e grava. Ao mesmo tempo, a criação de Carlos já passou pela autenticação, com a conta ainda ativa, e segue: trava a **sala**, aplica as regras e grava. As duas operações não disputam nenhum recurso em comum, porque a criação protege a sala, e não o usuário. Se a reserva é gravada depois da conferência, ela escapa: um usuário inativo dono de uma reserva futura, a reserva órfã que a RN15 queria evitar.
 
-O que resolve é tornar a verificação e a gravação **indivisíveis em relação às outras operações sobre o mesmo conjunto**: a segunda requisição precisa esperar a primeira terminar e só então contar os administradores. O ponto de espera precisa ser compartilhado por todas as instâncias, e esse ponto é o banco de dados. No Capítulo 11, a desativação de um usuário trava os administradores ativos, sempre em ordem crescente de `id`, **antes** de contá-los. Com isso, a requisição de Bruno espera a de Ana terminar. Quando volta a contar, encontra apenas um administrador ativo, a própria Ana, que é justamente o alvo, e recebe `422` (RN15). O sistema termina com Ana ativa e Bruno inativo, um estado legítimo, que Ana pode desfazer reativando Bruno se tudo tiver sido um mal-entendido.
+**Por que o livro aceita:** o dano é pequeno e recuperável. Nenhuma regra da agenda é violada, e o administrador encontra a reserva na listagem geral e a cancela com um motivo. Fechar a janela custaria travar também o usuário em **toda** criação de reserva, a operação mais usada do sistema, para proteger uma coincidência de milissegundos. É o que a Seção 2.6 chamou de especificação madura: dizer o que protege, o que não protege e por quê.
 
-**d) A janela residual de Carlos.**
-
-**Como acontece:** a desativação de Carlos verifica se ele tem reservas pendentes e, não encontrando nenhuma, grava a desativação. Ao mesmo tempo, a requisição de Carlos para criar uma reserva já passou pela autenticação (sua conta ainda estava ativa) e segue seu fluxo: trava a **sala**, aplica as regras e grava a reserva. As duas operações não disputam nenhum recurso em comum, porque a criação de reservas protege a sala, mas não o usuário. Se a reserva de Carlos for gravada depois que a desativação fez sua verificação, ela escapa: o sistema termina com um usuário inativo dono de uma reserva futura, exatamente a "reserva órfã" que a RN15 queria evitar.
-
-**Por que o livro aceita essa janela:** é uma decisão de custo e benefício.
-
-- **O dano é benigno e recuperável.** Nenhuma regra de integridade da agenda é violada (a RN07, por exemplo, continua garantida), e o administrador pode localizar a reserva na listagem geral (`GET /api/v1/reservas`, cuja representação traz o `usuarioId`) e cancelá-la com um motivo.
-- **Fechar a janela custaria caro.** Seria preciso travar também o usuário em toda criação de reserva, o fluxo mais frequente do sistema. Todas as criações passariam a pagar um custo extra, e a ordem global de travamentos ficaria mais complexa (usuário e sala na mesma transação), para proteger um evento raro, que depende de uma coincidência de milissegundos entre a desativação e uma criação feita pelo próprio usuário.
-
-É um exemplo do que a Seção 2.6 chamou de especificação madura: em vez de prometer proteção total, ela diz o que protege, o que não protege e por quê.
-
-**O que impede Carlos de continuar:** a **RN12**. A partir do momento em que a desativação é gravada, toda nova requisição de Carlos recebe `401 Unauthorized`, com o cabeçalho `WWW-Authenticate: Bearer`, mesmo que seu token tenha assinatura válida e ainda não tenha expirado, porque o servidor consulta o estado da conta a cada requisição. Um novo _login_ também recebe `401`. A janela residual permite, no máximo, a reserva que já estava em andamento no momento da desativação.
+**O que impede Carlos de continuar:** a **RN12**. Gravada a desativação, toda requisição dele recebe `401`, mesmo com um *token* de assinatura válida, porque a conta é consultada a cada requisição. O *login* também é recusado. A janela permite, no máximo, a reserva que já estava a caminho.
 
 ### Próximos Passos de Evolução
 
-- **Feriados e calendário institucional.** Um cadastro de datas especiais consultado pela janela de funcionamento resolveria o caso do Natal. A pergunta difícil não é técnica, e sim de negócio: o que fazer com as reservas já confirmadas para uma data declarada feriado depois de criadas? A resposta provavelmente seguiria o padrão da RN11 e da RN14: recusar a declaração enquanto houver reservas pendentes, ou exigir o cancelamento explícito, com motivo, de cada uma.
-- **Um fuso horário por sala.** Para instituições com unidades em fusos diferentes, o fuso deixaria de ser uma configuração da instalação e passaria a ser um atributo da sala (ou do prédio). A consequência arquitetural é sutil: a RN05 passaria a depender da sala e deixaria de ser uma regra de período pura, o que mudaria a forma como a consulta de disponibilidade a aplica, sala por sala.
-- **Trilha completa de auditoria.** Registrar cada versão de cada reserva, com quem alterou o quê e os valores anteriores, por meio de tabelas de histórico ou de um registro de eventos. Levada ao extremo, a ideia leva ao _event sourcing_, em que o estado atual é derivado da sequência completa de eventos, uma arquitetura poderosa e bem mais complexa que a do livro.
-- **Anonimização para a LGPD.** Atender a pedidos de eliminação de dados pessoais em um sistema que nunca apaga: substituir nome e e-mail de usuários desativados por pseudônimos, preservando as reservas e as estatísticas de uso das salas.
-- **Reservas recorrentes.** Uma série ("toda terça às 10h") exige decidir o que acontece quando uma das ocorrências conflita (recusar a série inteira ou criar as demais), como cancelar uma única ocorrência sem afetar a série, e como proteger a criação de muitas reservas de uma vez contra corridas.
+- **Feriados e calendário institucional.** Um cadastro de datas consultado pela janela de funcionamento resolveria o Natal. A pergunta difícil é de negócio: o que fazer com as reservas já confirmadas para uma data declarada feriado depois? A resposta provavelmente seguiria a RN11 e a RN14: recusar a declaração enquanto houver reservas pendentes.
+- **Um fuso horário por sala.** Para unidades em fusos diferentes, o fuso passaria a ser atributo da sala ou do prédio. A RN05 deixaria de ser uma regra de período pura, porque passaria a depender da sala, e a consulta de disponibilidade teria de aplicá-la sala por sala.
+- **Trilha completa de auditoria.** Registrar cada versão de cada reserva, com quem mudou o quê e os valores anteriores, em tabelas de histórico ou em um registro de eventos. No extremo, a ideia leva ao *event sourcing*, em que o estado atual é derivado da sequência de eventos.
+- **Anonimização para a LGPD.** Atender a pedidos de eliminação de dados pessoais em um sistema que nunca apaga, trocando nome e e-mail de contas desativadas por pseudônimos e preservando as reservas.
+- **Reservas recorrentes.** Uma série ("toda terça às 10h") exige decidir o que acontece quando uma ocorrência conflita, como cancelar uma ocorrência sem afetar a série, e como proteger a criação de muitas reservas de uma vez contra corridas.

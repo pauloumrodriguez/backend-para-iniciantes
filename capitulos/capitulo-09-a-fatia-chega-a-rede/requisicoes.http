@@ -1,0 +1,211 @@
+# Requisições do Capítulo 9, na ordem da Seção 9.2.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: o projeto de marcos/cap-09 em execução e o elenco
+# carregado no banco (../elenco.sql). Quem pede ainda é informado pelo
+# cabeçalho provisório X-Usuario-Id: 3 é Carlos, e 2 é Marina. O
+# Capítulo 10 troca esse cabeçalho por um token.
+#
+# As datas são as do livro. Depois de 07/12/2026, troque as três
+# variáveis por uma semana futura (e carregue o elenco com a mesma
+# segunda-feira).
+
+@api = http://localhost:8080/api/v1
+@segunda = 2026-12-07
+@terca = 2026-12-08
+@sabado = 2026-12-12
+
+### Carlos reserva a sala 3 para a revisão de sprint (201, com Location)
+# @name reservaCarlos
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Revisão de sprint",
+  "inicio": "{{terca}}T14:00:00-03:00",
+  "fim": "{{terca}}T15:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### O endereço do Location devolve a mesma reserva (200)
+GET {{api}}/reservas/{{reservaCarlos.response.body.id}}
+X-Usuario-Id: 3
+
+### Uma reserva que não existe (404 recurso-nao-encontrado)
+GET {{api}}/reservas/9999
+X-Usuario-Id: 3
+
+### Um identificador que não é número (400 requisicao-invalida)
+GET {{api}}/reservas/quarenta-e-dois
+X-Usuario-Id: 3
+
+### Filtro 1: um campo que o pedido não tem (400 requisicao-invalida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Revisão de sprint",
+  "inicio": "{{terca}}T16:00:00-03:00",
+  "fim": "{{terca}}T17:00:00-03:00",
+  "numeroParticipantes": 4,
+  "status": "CANCELADA"
+}
+
+### Filtro 1: número onde se espera texto com offset (400 requisicao-invalida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Revisão de sprint",
+  "inicio": 1796749200,
+  "fim": "{{terca}}T17:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### Filtro 1: data e hora sem offset (400 requisicao-invalida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Revisão de sprint",
+  "inicio": "{{terca}}T16:00:00",
+  "fim": "{{terca}}T17:00:00",
+  "numeroParticipantes": 4
+}
+
+### Filtro 1: participantes como texto (400 requisicao-invalida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Revisão de sprint",
+  "inicio": "{{terca}}T16:00:00-03:00",
+  "fim": "{{terca}}T17:00:00-03:00",
+  "numeroParticipantes": "4"
+}
+
+### Filtro 1: corpo que não é JSON (400 requisicao-invalida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{ "salaId": 3,
+
+### Filtro 2: todos os defeitos de uma vez, em ordem de campo (400, com a lista erros)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{ "titulo": " ", "numeroParticipantes": 0 }
+
+### RN07: o mesmo horário da revisão de sprint (409 conflito-de-horario)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 2
+
+{
+  "salaId": 3,
+  "titulo": "Entrevista",
+  "inicio": "{{terca}}T14:30:00-03:00",
+  "fim": "{{terca}}T15:30:00-03:00",
+  "numeroParticipantes": 2
+}
+
+### RN07: começa quando a outra termina, e não há conflito (201)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 2
+
+{
+  "salaId": 3,
+  "titulo": "Entrevista",
+  "inicio": "{{terca}}T15:00:00-03:00",
+  "fim": "{{terca}}T15:30:00-03:00",
+  "numeroParticipantes": 2
+}
+
+### RN13: 12 participantes na sala 3, que comporta 10 (422 capacidade-excedida)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Planejamento trimestral",
+  "inicio": "{{terca}}T09:00:00-03:00",
+  "fim": "{{terca}}T10:00:00-03:00",
+  "numeroParticipantes": 12
+}
+
+### RN03: fim antes do início (422 periodo-inconsistente)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Planejamento trimestral",
+  "inicio": "{{terca}}T10:00:00-03:00",
+  "fim": "{{terca}}T09:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### RN04: cinco horas seguidas (422 duracao-fora-dos-limites)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Oficina",
+  "inicio": "{{terca}}T08:00:00-03:00",
+  "fim": "{{terca}}T13:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### RN05: sábado (422 fora-do-horario-de-funcionamento)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 3,
+  "titulo": "Mutirão",
+  "inicio": "{{sabado}}T10:00:00-03:00",
+  "fim": "{{sabado}}T11:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### Uma sala que não existe (404 recurso-nao-encontrado)
+POST {{api}}/reservas
+Content-Type: application/json
+X-Usuario-Id: 3
+
+{
+  "salaId": 99,
+  "titulo": "Revisão de sprint",
+  "inicio": "{{terca}}T16:00:00-03:00",
+  "fim": "{{terca}}T17:00:00-03:00",
+  "numeroParticipantes": 4
+}
+
+### Um verbo que a rota não aceita (405, com o cabeçalho Allow)
+DELETE {{api}}/reservas/42
+X-Usuario-Id: 2
+
+### Um corpo que não é JSON (415)
+POST {{api}}/reservas
+Content-Type: text/plain
+X-Usuario-Id: 3
+
+reservar a sala 3 na terça às 14h

@@ -24,7 +24,7 @@ interface SalaRepository extends JpaRepository<Sala, Long> {
     boolean existsByNome(String nome);
     boolean existsByNomeAndIdNot(String nome, Long id);
 
-    // Trava da linha: tempo limite e ordem das travas no Capítulo 11
+    // Trava da linha: tempo limite e ordem das travas no Capítulo 8
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from Sala s where s.id = :id")
     Optional<Sala> findByIdWithLock(Long id);

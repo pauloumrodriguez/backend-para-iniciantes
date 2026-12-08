@@ -25,7 +25,7 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
         ProblemDetailAccessDeniedHandler.class })
 public class BordaWebDeTeste {
 
-    /** A fatia não tem as métricas do Actuator (Cap. 14). */
+    /** A fatia não tem as métricas do Actuator (Cap. 16). */
     @Bean
     MeterRegistry metricas() {
         return new SimpleMeterRegistry();

@@ -1,0 +1,4 @@
+# Lista de permissão: tudo fica fora do contexto, menos o que a imagem usa.
+*
+!pom.xml
+!src/

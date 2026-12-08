@@ -3,7 +3,7 @@ spring:
   flyway:
     placeholders:
       admin_email: admin@empresa.example
-      # BCrypt de "senha-de-teste-123", custo 10 (a V4 exige o formato)
+      # BCrypt de "senha-de-teste-123", custo 10 (a V5 exige o formato)
       admin_senha_hash: >-
         $2b$10$3syHmkIr.ip1uHPL5T6p7.5NPzN2F5KcyQSsEIZ8matJc8saydRSe
   jpa:

@@ -1,0 +1,11 @@
+# Hipotético: o esquema da fatia em GraphQL
+type Mutation {
+  criarReserva(entrada: CriarReservaInput!): Reserva!
+}
+
+type Reserva {
+  id: ID!
+  titulo: String!
+  inicio: DateTime!
+  sala: Sala!
+}

@@ -9,7 +9,7 @@ import org.springframework.http.ProblemDetail;
 
 import com.livro.reservas.comum.IdDaRequisicaoFilter;
 
-/** Fábrica dos ProblemDetail do catálogo (Seção 7.5). */
+/** Fábrica dos ProblemDetail do catálogo (Capítulo 9). */
 public final class Problemas {
 
     public static final String BASE = "https://reservas.example/problemas/";
@@ -27,7 +27,7 @@ public final class Problemas {
         return comIdDaRequisicao(p);
     }
 
-    /** Acrescenta o requestId do MDC, quando houver (Cap. 14). */
+    /** Acrescenta o requestId do MDC, quando houver (Cap. 16). */
     public static ProblemDetail comIdDaRequisicao(ProblemDetail p) {
         String id = MDC.get(IdDaRequisicaoFilter.CHAVE);
         if (id != null) {

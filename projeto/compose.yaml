@@ -42,7 +42,7 @@ services:
           memory: 512M
     stop_grace_period: 35s
     healthcheck:
-      # Pronta para receber tráfego? (porta de gestão, Seção 14.3)
+      # Pronta para receber tráfego? (porta de gestão, Seção 16.4)
       test: ["CMD", "wget", "-q", "-O", "/dev/null",
              "http://localhost:8081/actuator/health/readiness"]
       interval: 10s

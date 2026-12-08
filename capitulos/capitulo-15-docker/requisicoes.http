@@ -1,0 +1,53 @@
+# Requisições do Capítulo 15: a API empacotada responde como antes, e os
+# endereços que ela devolve apontam para onde o cliente chamou.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: o sistema no ar com o Compose (etapa 4 do roteiro) e o
+# elenco carregado no banco, de dentro da pasta do projeto:
+#   docker compose exec -T banco psql -U reservas -d reservas \
+#     < caminho/para/capitulos/elenco.sql
+#
+# Uma variável troca a topologia. A primeira linha fala com a API publicada;
+# a linha comentada, com o proxy da Seção 15.7 (etapa 9 do roteiro), cujo
+# certificado autoassinado o editor precisa ser configurado para aceitar.
+#
+# As datas são as do livro. Depois de 07/12/2026, troque a variável por
+# uma segunda-feira futura.
+
+@base = http://localhost:8080
+# @base = https://localhost:8443
+@api = {{base}}/api/v1
+@senha = senha-de-teste-123
+@segunda = 2026-12-07
+
+### O administrador faz login (200)
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "admin@empresa.example", "senha": "{{senha}}"}
+
+### Uma sala nova: o Location é absoluto e usa o endereço chamado (201)
+POST {{api}}/salas
+Authorization: Bearer {{loginAdmin.response.body.token}}
+Content-Type: application/json
+
+{"nome": "Sala Ipê", "capacidade": 12, "localizacao": "Bloco B, 2º andar"}
+
+### Marina faz login (200)
+# @name loginMarina
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "{{senha}}"}
+
+### Uma reserva: o Location também é absoluto (201)
+POST {{api}}/reservas
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 5, "titulo": "Planejamento", "numeroParticipantes": 6,
+ "inicio": "{{segunda}}T14:00:00-03:00", "fim": "{{segunda}}T15:00:00-03:00"}
+
+### O contrato publicado anuncia o mesmo endereço em servers (200)
+GET {{base}}/v3/api-docs

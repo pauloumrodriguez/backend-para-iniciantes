@@ -15,7 +15,7 @@ interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Query("select u from Usuario u where lower(u.email) = lower(:email)")
     Optional<Usuario> buscarPorEmail(String email);
 
-    // RN15: buscas com trava dos administradores ativos (Capítulo 11)
+    // RN15: buscas com trava dos administradores ativos (Capítulo 13)
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("""
             select u from Usuario u

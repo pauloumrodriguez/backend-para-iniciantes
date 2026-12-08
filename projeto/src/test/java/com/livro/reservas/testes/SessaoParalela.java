@@ -12,7 +12,7 @@ import org.springframework.jdbc.datasource.SingleConnectionDataSource;
 
 /**
  * Uma transação aberta fora da aplicação, como a sessão do psql do
- * Capítulo 11: trava linhas, espera e só então confirma ou desfaz.
+ * Capítulo 8: trava linhas, espera e só então confirma ou desfaz.
  */
 public class SessaoParalela implements AutoCloseable {
 

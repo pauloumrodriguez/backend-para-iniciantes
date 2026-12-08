@@ -86,7 +86,7 @@ class ConcorrenciaDeReservasTest {
     }
 
     @Test
-    void gravacaoQueContornaATravaEBarradaPelaV5() throws Exception {
+    void gravacaoQueContornaATravaEBarradaPelaV4() throws Exception {
         try (var psql = new SessaoParalela(banco)) {
             inserirReservaDoRafael(psql);      // sem travar a sala
 

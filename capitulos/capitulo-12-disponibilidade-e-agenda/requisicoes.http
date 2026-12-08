@@ -1,0 +1,125 @@
+# Requisições do Capítulo 12, na ordem das Seções 12.2 e 12.3.
+# Cada título traz, entre parênteses, a resposta esperada.
+#
+# Antes de começar: o projeto de marcos/cap-12 em execução e o elenco
+# carregado no banco (../elenco.sql). Os primeiros blocos criam as três
+# reservas da segunda-feira que, com a 42 de Marina, formam a tabela do
+# início da Seção 12.2.
+#
+# As datas são as do livro. Depois de 07/12/2026, troque as variáveis por
+# uma semana futura (e carregue o elenco com a mesma segunda-feira).
+
+@api = http://localhost:8080/api/v1
+@senha = senha-de-teste-123
+@segunda = 2026-12-07
+@terca = 2026-12-08
+@sabado = 2026-12-12
+
+### Marina faz login (200)
+# @name loginMarina
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "marina@empresa.example", "senha": "{{senha}}"}
+
+### Carlos faz login (200)
+# @name loginCarlos
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "carlos@empresa.example", "senha": "{{senha}}"}
+
+### Rafael faz login (200)
+# @name loginRafael
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{"email": "rafael@empresa.example", "senha": "{{senha}}"}
+
+### Rafael: entrevista na Aroeira, das 10h30 às 11h30 (201)
+POST {{api}}/reservas
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 1, "titulo": "Entrevista", "numeroParticipantes": 2,
+ "inicio": "{{segunda}}T10:30:00-03:00", "fim": "{{segunda}}T11:30:00-03:00"}
+
+### Carlos: revisão de sprint na Cedro, das 11h às 12h (201)
+POST {{api}}/reservas
+Authorization: Bearer {{loginCarlos.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 3, "titulo": "Revisão de sprint", "numeroParticipantes": 4,
+ "inicio": "{{segunda}}T11:00:00-03:00", "fim": "{{segunda}}T12:00:00-03:00"}
+
+### Carlos: planejamento trimestral na Cedro, das 15h às 17h (201)
+POST {{api}}/reservas
+Authorization: Bearer {{loginCarlos.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 3, "titulo": "Planejamento trimestral", "numeroParticipantes": 8,
+ "inicio": "{{segunda}}T15:00:00-03:00", "fim": "{{segunda}}T17:00:00-03:00"}
+
+### Seção 12.2: livres das 10h às 11h? Buriti, Jacarandá e Peroba (200)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T10:00:00-03:00&fim={{segunda}}T11:00:00-03:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Das 11h30 às 12h30: a Aroeira volta, porque os intervalos são semiabertos (200)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T11:30:00-03:00&fim={{segunda}}T12:30:00-03:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Sábado: a mesma recusa que a criação daria (422 fora-do-horario-de-funcionamento; RN05)
+GET {{api}}/salas/disponiveis?inicio={{sabado}}T10:00:00-03:00&fim={{sabado}}T11:00:00-03:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Fim antes do início (422 periodo-inconsistente; RN03)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T11:00:00-03:00&fim={{segunda}}T10:00:00-03:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Sem o fim (400 requisicao-invalida)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T10:00:00-03:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Sem offset (400 requisicao-invalida)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T10:00:00&fim={{segunda}}T11:00:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Paris com o + cru: na URL ele vira espaço (400 requisicao-invalida)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T14:00:00+01:00&fim={{segunda}}T15:00:00+01:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Paris com o + codificado como %2B: as mesmas três salas das 10h (200)
+GET {{api}}/salas/disponiveis?inicio={{segunda}}T14:00:00%2B01:00&fim={{segunda}}T15:00:00%2B01:00
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### A consulta é uma fotografia: Rafael reserva a Buriti das 10h às 11h (201)
+POST {{api}}/reservas
+Authorization: Bearer {{loginRafael.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 2, "titulo": "Treinamento", "numeroParticipantes": 12,
+ "inicio": "{{segunda}}T10:00:00-03:00", "fim": "{{segunda}}T11:00:00-03:00"}
+
+### Marina pede a Buriti que a consulta mostrou livre (409 conflito-de-horario; RN07)
+POST {{api}}/reservas
+Authorization: Bearer {{loginMarina.response.body.token}}
+Content-Type: application/json
+
+{"salaId": 2, "titulo": "Workshop", "numeroParticipantes": 15,
+ "inicio": "{{segunda}}T10:00:00-03:00", "fim": "{{segunda}}T11:00:00-03:00"}
+
+### Seção 12.3: a agenda da Cedro na segunda-feira, três itens (200)
+GET {{api}}/salas/3/reservas?data={{segunda}}
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### Um dia sem reservas: lista vazia, e não 404 (200)
+GET {{api}}/salas/3/reservas?data={{terca}}
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### A data no formato brasileiro (400 requisicao-invalida)
+GET {{api}}/salas/3/reservas?data=07/12/2026
+Authorization: Bearer {{loginMarina.response.body.token}}
+
+### A agenda de uma sala que não existe (404 recurso-nao-encontrado)
+GET {{api}}/salas/99/reservas?data={{segunda}}
+Authorization: Bearer {{loginMarina.response.body.token}}
