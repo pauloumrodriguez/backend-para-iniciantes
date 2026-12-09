@@ -1,0 +1,11 @@
+# Artefatos de build do Maven
+target/
+
+# Segredos e configuração local
+.env
+segredos/
+
+# Editores e sistema
+.idea/
+*.iml
+.DS_Store
