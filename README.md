@@ -85,3 +85,9 @@ A configuração de produção, com segredos em arquivo e o *proxy* reverso na f
 ## Integração contínua
 
 O arquivo que o Capítulo 6 apresenta está em `projeto/.github/workflows/ci.yml`, no lugar em que ficaria em um projeto próprio. O GitHub só executa os arquivos da pasta `.github` da raiz, e por isso este repositório tem o seu próprio, que roda os mesmos testes dentro de `projeto/`.
+
+## Licença
+
+O código deste repositório, isto é, as pastas `projeto/` e `marcos/` e os arquivos `.http`, `.sql` e de configuração de `capitulos/`, está sob a licença MIT, descrita no arquivo [`LICENSE`](LICENSE).
+
+Os textos, isto é, `apendice-a/`, `apendice-b/`, `glossario/`, os gabaritos e os `README` das pastas, são parte do livro *Backend para Iniciantes: Um Guia dos Requisitos à Produção*. Copyright © 2026 Paulo Ubiratan. Todos os direitos reservados. Você pode lê-los aqui à vontade, mas não pode reproduzi-los nem distribuí-los sem autorização do autor.
